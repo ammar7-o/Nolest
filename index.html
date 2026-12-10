@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="indigo" data-density="comfortable" data-font="sans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="description" content="nolest – Offline-first personal knowledge, bookmarks, and YouTube library workspace." />
+  <title>nolest – Personal Knowledge &amp; Media Manager</title>
+
+  <link rel="icon" type="image/png" href="./assets/icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Local Font Awesome & Highlight.js styles (works offline out of the box) -->
+  <link rel="stylesheet" href="./assets/vendor/fontawesome/css/all.min.css" />
+  <link rel="stylesheet" id="hljs-theme-light" href="./assets/vendor/hljs-light.min.css" disabled />
+  <link rel="stylesheet" id="hljs-theme-dark" href="./assets/vendor/hljs-dark.min.css" />
+
+  <!-- Nexus Styles -->
+  <link rel="stylesheet" href="./css/themes.css" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/responsive.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Main navigation" data-i18n-aria="aria_main_nav">
+      <div class="sidebar-header">
+        <div class="brand" id="brand-home-btn" title="nolest workspace home" data-i18n-title="aria_brand_home">
+          <div class="brand-logo" aria-hidden="true">
+            <img src="./assets/icons/nolest-logo.png" alt="nolest" />
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">nolest</span>
+            <span class="brand-sub" data-i18n="brand_sub">Knowledge &amp; Media</span>
+          </div>
+        </div>
+        <button id="sidebar-collapse-btn" class="icon-btn icon-btn-ghost sidebar-toggle-desktop" title="Collapse sidebar ([)" data-i18n-title="aria_collapse_sidebar" aria-label="Collapse sidebar" data-i18n-aria="aria_collapse_sidebar">
+          <i class="fa-solid fa-angles-left"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="sidebar-section-title" data-i18n="nav_section_workspace">Workspace</div>
+        <button class="nav-item active" data-view="dashboard" title="Dashboard" data-i18n-title="nav_dashboard">
+          <i class="fa-solid fa-house"></i>
+          <span class="nav-label" data-i18n="nav_dashboard">Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="notes" title="Notes" data-i18n-title="nav_notes">
+          <i class="fa-solid fa-file-lines"></i>
+          <span class="nav-label" data-i18n="nav_notes">Notes</span>
+          <span class="nav-badge" id="nav-count-notes">0</span>
+        </button>
+        <button class="nav-item" data-view="bookmarks" title="Bookmarks" data-i18n-title="nav_bookmarks">
+          <i class="fa-solid fa-bookmark"></i>
+          <span class="nav-label" data-i18n="nav_bookmarks">Bookmarks</span>
+          <span class="nav-badge" id="nav-count-bookmarks">0</span>
+        </button>
+        <button class="nav-item" data-view="youtube" title="YouTube Library" data-i18n-title="nav_youtube">
+          <i class="fa-brands fa-youtube"></i>
+          <span class="nav-label" data-i18n="nav_youtube">YouTube Library</span>
+          <span class="nav-badge" id="nav-count-videos">0</span>
+        </button>
+
+        <div class="sidebar-section-title" data-i18n="nav_section_organize">Organize</div>
+        <button class="nav-item" data-view="categories" title="Categories" data-i18n-title="nav_categories">
+          <i class="fa-solid fa-layer-group"></i>
+          <span class="nav-label" data-i18n="nav_categories">Categories</span>
+          <span class="nav-badge" id="nav-count-categories">0</span>
+        </button>
+        <button class="nav-item" data-view="favorites" title="Favorites" data-i18n-title="nav_favorites">
+          <i class="fa-solid fa-star"></i>
+          <span class="nav-label" data-i18n="nav_favorites">Favorites</span>
+          <span class="nav-badge" id="nav-count-favorites">0</span>
+        </button>
+        <button class="nav-item" data-view="recent" title="Recently Added" data-i18n-title="nav_recent">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span class="nav-label" data-i18n="nav_recent">Recently Added</span>
+        </button>
+        <button class="nav-item" data-view="trash" title="Trash" data-i18n-title="nav_trash">
+          <i class="fa-solid fa-trash-can"></i>
+          <span class="nav-label" data-i18n="nav_trash">Trash</span>
+          <span class="nav-badge" id="nav-count-trash">0</span>
+        </button>
+
+        <div class="sidebar-section-title" data-i18n="nav_section_system">System</div>
+        <button class="nav-item" data-view="import-export" title="Import & Export" data-i18n-title="nav_import_export">
+          <i class="fa-solid fa-arrow-right-arrow-left"></i>
+          <span class="nav-label" data-i18n="nav_import_export">Import &amp; Export</span>
+        </button>
+        <button class="nav-item" data-view="settings" title="Settings" data-i18n-title="nav_settings">
+          <i class="fa-solid fa-sliders"></i>
+          <span class="nav-label" data-i18n="nav_settings">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="sidebar-expand-btn" class="btn btn-sm" style="display:none; width:100%;" title="Expand sidebar" data-i18n-title="aria_expand_sidebar">
+          <i class="fa-solid fa-angles-right"></i>
+        </button>
+        <div class="workspace-pill" id="workspace-status-pill" title="Local IndexedDB workspace">
+          <span class="status-dot" id="network-status-dot"></span>
+          <span class="workspace-pill-text" id="network-status-text">Local • Offline Ready</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+      <!-- Top Navigation -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-menu-btn" title="Open navigation" data-i18n-title="aria_open_nav" aria-label="Open navigation" data-i18n-aria="aria_open_nav">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="page-title-bar" id="topbar-view-title">
+            <i class="fa-solid fa-house text-muted"></i>
+            <span>Dashboard</span>
+          </div>
+        </div>
+
+        <!-- Global Search -->
+        <div class="topbar-search" id="global-search-container">
+          <div class="search-input-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="text"
+              id="global-search-input"
+              placeholder="Search notes, bookmarks, videos, playlists, tags..."
+              data-i18n-placeholder="search_placeholder"
+              autocomplete="off"
+              aria-label="Global search"
+              data-i18n-aria="aria_global_search"
+            />
+            <button id="global-search-clear" class="search-clear-btn" title="Clear search (Esc)" data-i18n-title="aria_clear_search" aria-label="Clear search" data-i18n-aria="aria_clear_search">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="kbd-hint">Ctrl+K</span>
+          </div>
+          <div id="global-search-dropdown" class="search-dropdown" role="listbox" aria-label="Search results" data-i18n-aria="aria_search_results"></div>
+        </div>
+
+        <!-- Topbar Actions -->
+        <div class="topbar-actions">
+          <button id="quick-add-btn" class="btn btn-primary btn-sm" title="Quick Add / Universal Capture (Ctrl+Shift+A)" data-i18n-title="aria_quick_add_tip">
+            <i class="fa-solid fa-plus"></i>
+            <span class="btn-label" data-i18n="quick_add">Quick Add</span>
+          </button>
+
+          <button id="lang-toggle-btn" class="icon-btn" title="Switch Language (EN / العربية)" data-i18n-title="toggle_lang" aria-label="Switch language" data-i18n-aria="aria_switch_language" style="width:auto; padding:0 9px; font-size:12px; font-weight:700;">
+            <span id="lang-toggle-label">ع</span>
+          </button>
+
+          <button id="shortcuts-help-btn" class="icon-btn" title="Keyboard Shortcuts (?)" data-i18n-title="shortcuts_title" aria-label="Keyboard shortcuts" data-i18n-aria="aria_shortcuts">
+            <i class="fa-regular fa-keyboard"></i>
+          </button>
+
+          <button id="theme-toggle-btn" class="icon-btn" title="Toggle Light / Dark Mode" data-i18n-title="toggle_theme" aria-label="Toggle theme" data-i18n-aria="aria_toggle_theme">
+            <i class="fa-solid fa-moon" id="theme-toggle-icon"></i>
+          </button>
+
+          <button id="notifications-btn" class="icon-btn" title="Notifications" data-i18n-title="notifications" aria-label="Notifications" data-i18n-aria="aria_notifications">
+            <i class="fa-regular fa-bell"></i>
+            <span class="notif-badge" id="notifications-badge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main View Area -->
+      <main id="main-content" class="main-content">
+        <div id="view-container" class="view-container">
+          <!-- Dynamically rendered by Nexus modules -->
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Notifications Popover -->
+  <div id="notifications-popover" class="notif-popover" aria-label="Notifications" data-i18n-aria="aria_notifications">
+    <div class="modal-header" style="padding: 12px 14px;">
+      <h2 style="font-size: 14px;" data-i18n="notifications">Notifications</h2>
+      <div class="flex-center">
+        <button id="notif-mark-read-btn" class="btn btn-ghost btn-xs" data-i18n="mark_read">Mark read</button>
+        <button id="notif-clear-btn" class="btn btn-ghost btn-xs" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+    <div id="notifications-list" style="overflow-y:auto; padding:10px; max-height:340px; display:flex; flex-direction:column; gap:8px;"></div>
+  </div>
+
+  <!-- Reusable Modal Container -->
+  <div id="modal-backdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title">Modal</h2>
+        <button id="modal-close-btn" class="icon-btn icon-btn-ghost" aria-label="Close modal" data-i18n-aria="aria_close_modal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Vendor Libraries (Local Offline-First) -->
+  <script src="./assets/vendor/localforage.min.js"></script>
+  <script src="./assets/vendor/marked.min.js"></script>
+  <script src="./assets/vendor/purify.min.js"></script>
+  <script src="./assets/vendor/jszip.min.js"></script>
+  <script src="./assets/vendor/highlight.min.js"></script>
+
+  <!-- Nexus Application Modules -->
+  <script src="./js/database.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/settings.js"></script>
+  <script src="./js/categories.js"></script>
+  <script src="./js/notes.js"></script>
+  <script src="./js/bookmarks.js"></script>
+  <script src="./js/youtube.js"></script>
+  <script src="./js/playlists.js"></script>
+  <script src="./js/search.js"></script>
+  <script src="./js/import-export.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

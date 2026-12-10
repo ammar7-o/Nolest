@@ -1,0 +1,29 @@
+{
+  "name": "nolest – Personal Knowledge & Media Manager",
+  "short_name": "nolest",
+  "description": "Offline-first personal productivity workspace for notes, browser bookmarks, and YouTube playlists.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1117",
+  "theme_color": "#6366f1",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icons/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    }
+  ]
+}

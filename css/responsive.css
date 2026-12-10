@@ -1,0 +1,136 @@
+/* ==========================================================================
+   Nexus Responsive Breakpoints
+   ========================================================================== */
+
+@media (max-width: 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .notes-workspace {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .notes-list-pane {
+    max-height: 280px;
+  }
+  .notes-editor-pane {
+    min-height: 520px;
+  }
+  .video-player-layout.with-queue {
+    grid-template-columns: 1fr;
+  }
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+    width: var(--sidebar-width) !important;
+    min-width: var(--sidebar-width) !important;
+    box-shadow: var(--shadow-lg);
+  }
+  .app-shell.mobile-sidebar-open .sidebar {
+    transform: translateX(0);
+  }
+  [dir="rtl"] .sidebar {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+  [dir="rtl"] .app-shell.mobile-sidebar-open .sidebar {
+    transform: translateX(0);
+  }
+  .app-shell.mobile-sidebar-open .sidebar-backdrop {
+    display: block;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .sidebar-toggle-desktop {
+    display: none;
+  }
+  .app-shell.sidebar-collapsed .brand-text,
+  .app-shell.sidebar-collapsed .nav-label,
+  .app-shell.sidebar-collapsed .nav-badge,
+  .app-shell.sidebar-collapsed .sidebar-section-title,
+  .app-shell.sidebar-collapsed .workspace-pill-text {
+    display: initial;
+  }
+  .app-shell.sidebar-collapsed .nav-item {
+    justify-content: flex-start;
+    padding: 0 10px;
+  }
+
+  .topbar {
+    padding: 0 12px;
+  }
+  .page-title-bar {
+    display: none;
+  }
+  .kbd-hint {
+    display: none;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .main-content {
+    padding: 14px;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .quick-actions-grid {
+    grid-template-columns: 1fr;
+  }
+  .cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .topbar-actions .btn-label {
+    display: none;
+  }
+  .notif-popover {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .editor-split-area {
+    flex-direction: column;
+  }
+  .editor-resizer {
+    display: none;
+  }
+  .folder-grid {
+    grid-template-columns: 1fr;
+  }
+  .data-purge-row {
+    flex-wrap: wrap;
+  }
+  .data-purge-check {
+    flex-basis: 100%;
+  }
+  .data-purge-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .data-purge-footer .btn {
+    width: 100%;
+  }
+}

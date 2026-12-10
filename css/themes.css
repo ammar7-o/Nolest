@@ -1,0 +1,123 @@
+/* ==========================================================================
+   Nexus Themes & Design Tokens
+   Inspired by Linear, Notion, Raycast, and Arc Browser
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: 'Inter', 'Tajawal', 'Cairo', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: 'Merriweather', Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-active: var(--font-sans);
+  --font-size-base: 15px;
+
+  /* Accent defaults (Indigo) */
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-border: rgba(99, 102, 241, 0.35);
+  --accent-contrast: #ffffff;
+
+  /* Layout Metrics */
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 68px;
+  --topbar-height: 58px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Density defaults (comfortable) */
+  --pad-card: 16px;
+  --pad-main: 24px;
+  --gap-grid: 16px;
+  --row-height: 40px;
+
+  /* Semantic Colors */
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.12);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.12);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --info: #3b82f6;
+  --info-soft: rgba(59, 130, 246, 0.12);
+
+  /* Light Theme Palette */
+  --bg-app: #f8f9fb;
+  --bg-sidebar: #f3f4f6;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #f3f4f6;
+  --bg-surface-active: #e5e7eb;
+  --bg-input: #ffffff;
+  --bg-code: #f6f8fa;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-subtle: #f1f3f5;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.16);
+
+  --transition-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dark Theme */
+[data-theme="dark"] {
+  --bg-app: #0d0f14;
+  --bg-sidebar: #11141b;
+  --bg-surface: #161922;
+  --bg-surface-elevated: #1c202b;
+  --bg-surface-hover: #1f2430;
+  --bg-surface-active: #272d3c;
+  --bg-input: #13161e;
+  --bg-code: #11141c;
+  --bg-overlay: rgba(0, 0, 0, 0.65);
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #b4bccb;
+  --text-muted: #848d9f;
+  --text-faint: #5e6677;
+
+  --border: #252a36;
+  --border-strong: #323949;
+  --border-subtle: #1d212b;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* Compact Density */
+[data-density="compact"] {
+  --pad-card: 12px;
+  --pad-main: 16px;
+  --gap-grid: 12px;
+  --row-height: 34px;
+}
+
+/* Font families */
+[data-font="sans"] { --font-active: var(--font-sans); }
+[data-font="mono"] { --font-active: var(--font-mono); }
+[data-font="serif"] { --font-active: var(--font-serif); }
+
+/* Accent presets */
+[data-accent="indigo"]  { --accent: #6366f1; --accent-hover: #4f46e5; --accent-soft: rgba(99, 102, 241, 0.14); --accent-border: rgba(99, 102, 241, 0.35); }
+[data-accent="blue"]    { --accent: #3b82f6; --accent-hover: #2563eb; --accent-soft: rgba(59, 130, 246, 0.14); --accent-border: rgba(59, 130, 246, 0.35); }
+[data-accent="emerald"] { --accent: #10b981; --accent-hover: #059669; --accent-soft: rgba(16, 185, 129, 0.14); --accent-border: rgba(16, 185, 129, 0.35); }
+[data-accent="violet"]  { --accent: #8b5cf6; --accent-hover: #7c3aed; --accent-soft: rgba(139, 92, 246, 0.14); --accent-border: rgba(139, 92, 246, 0.35); }
+[data-accent="rose"]    { --accent: #f43f5e; --accent-hover: #e11d48; --accent-soft: rgba(244, 63, 94, 0.14); --accent-border: rgba(244, 63, 94, 0.35); }
+[data-accent="amber"]   { --accent: #f59e0b; --accent-hover: #d97706; --accent-soft: rgba(245, 158, 11, 0.14); --accent-border: rgba(245, 158, 11, 0.35); }
+[data-accent="teal"]    { --accent: #14b8a6; --accent-hover: #0d9488; --accent-soft: rgba(20, 184, 166, 0.14); --accent-border: rgba(20, 184, 166, 0.35); }
