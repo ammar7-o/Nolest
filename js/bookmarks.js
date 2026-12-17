@@ -18,6 +18,8 @@
   let sortBy = 'createdAt'; // 'createdAt' | 'title' | 'category' | 'lastVisitedAt'
   let searchQuery = '';
   let currentFolderId = null;
+  let selectMode = false;
+  const selectedIds = new Set();
 
   function buildFaviconUrl(rawUrl) {
     const domain = Nexus.utils.extractDomain(rawUrl);
@@ -642,11 +644,16 @@ ${uncategorized.map(renderLink).join('\n')}
       };
 
       const renderGrid = (items) => `
-        <div class="cards-grid">
+        <div class="cards-grid ${selectMode ? 'is-select-mode' : ''}">
           ${items
             .map(
               (b) => `
-            <div class="card card-interactive bookmark-card">
+            <div class="card card-interactive bookmark-card ${selectMode && selectedIds.has(b.id) ? 'is-selected' : ''}" data-bm-card="${escapeHtml(b.id)}" style="position:relative;">
+              ${
+                selectMode
+                  ? `<label class="select-check-badge"><input type="checkbox" data-bm-check="${escapeHtml(b.id)}" ${selectedIds.has(b.id) ? 'checked' : ''} /></label>`
+                  : ''
+              }
               ${
                 b.thumbnail
                   ? `<img src="${escapeHtml(b.thumbnail)}" alt="" class="bookmark-thumb" loading="lazy" onerror="this.style.display='none'" />`
@@ -690,11 +697,16 @@ ${uncategorized.map(renderLink).join('\n')}
       `;
 
       const renderList = (items) => `
-        <div class="bookmarks-list-table">
+        <div class="bookmarks-list-table ${selectMode ? 'is-select-mode' : ''}">
           ${items
             .map(
               (b) => `
-            <div class="card card-interactive bookmark-list-row">
+            <div class="card card-interactive bookmark-list-row ${selectMode && selectedIds.has(b.id) ? 'is-selected' : ''}" data-bm-card="${escapeHtml(b.id)}">
+              ${
+                selectMode
+                  ? `<input type="checkbox" class="select-inline-check" data-bm-check="${escapeHtml(b.id)}" ${selectedIds.has(b.id) ? 'checked' : ''} />`
+                  : ''
+              }
               ${renderFaviconImg(b)}
               <div style="flex:1; min-width:0;">
                 <div class="bookmark-title truncate">${escapeHtml(b.title || b.domain)}</div>
@@ -834,8 +846,21 @@ ${uncategorized.map(renderLink).join('\n')}
               <button class="pill-tab ${layout === 'grid' ? 'active' : ''}" data-bm-layout="grid" title="${t('bm_grid_view')}"><i class="fa-solid fa-grip"></i></button>
               <button class="pill-tab ${layout === 'list' ? 'active' : ''}" data-bm-layout="list" title="${t('bm_list_view')}"><i class="fa-solid fa-list"></i></button>
             </div>
+            <button type="button" id="bm-select-toggle" class="btn btn-xs ${selectMode ? 'btn-primary' : ''}">
+              <i class="fa-regular fa-square-check"></i> ${t('bulk_select')}
+            </button>
           </div>
         </div>
+
+        ${
+          selectMode
+            ? Nexus.app.renderBulkBarHtml({
+                selectedCount: filtered.filter((b) => selectedIds.has(b.id)).length,
+                totalCount: filtered.length,
+                prefix: 'bm'
+              })
+            : ''
+        }
 
         ${foldersSection}
 
@@ -863,6 +888,55 @@ ${uncategorized.map(renderLink).join('\n')}
       document.getElementById('bm-add-btn').addEventListener('click', addInCurrentContext);
       const emptyAdd = document.getElementById('bm-empty-add');
       if (emptyAdd) emptyAdd.addEventListener('click', addInCurrentContext);
+
+      const bmSelectToggle = document.getElementById('bm-select-toggle');
+      if (bmSelectToggle) {
+        bmSelectToggle.addEventListener('click', () => {
+          selectMode = !selectMode;
+          if (!selectMode) selectedIds.clear();
+          bookmarks.renderView(container);
+        });
+      }
+
+      if (selectMode) {
+        Nexus.app.bindBulkBar({
+          prefix: 'bm',
+          visibleIds: filtered.map((b) => b.id),
+          selectedSet: selectedIds,
+          onChange: (keepMode) => {
+            if (keepMode === false) selectMode = false;
+            bookmarks.renderView(container);
+          },
+          onDelete: async (ids) => {
+            selectedIds.clear();
+            selectMode = false;
+            await Nexus.app.bulkTrash('bookmarks', ids, () => {
+              if (Nexus.app.getCurrentView() === 'bookmarks') bookmarks.renderView(container);
+            });
+          }
+        });
+
+        container.querySelectorAll('[data-bm-check]').forEach((cb) => {
+          cb.addEventListener('click', (e) => e.stopPropagation());
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const id = cb.dataset.bmCheck;
+            if (cb.checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            bookmarks.renderView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-bm-card]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('input[type="checkbox"], .select-check-badge')) return;
+            const id = card.dataset.bmCard;
+            if (selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            bookmarks.renderView(container);
+          });
+        });
+      }
 
       document.getElementById('bm-new-folder-btn').addEventListener('click', () => openNewFolder());
       const emptyNewFolder = document.getElementById('bm-empty-new-folder');
@@ -963,58 +1037,60 @@ ${uncategorized.map(renderLink).join('\n')}
         });
       });
 
-      container.querySelectorAll('[data-bm-open]').forEach((btn) => {
-        btn.addEventListener('click', () => bookmarks.openBookmarkLink(btn.dataset.bmOpen));
-      });
-
-      container.querySelectorAll('[data-bm-copy]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allBookmarks.find((x) => x.id === btn.dataset.bmCopy);
-          if (item && (await Nexus.utils.copyText(item.url))) {
-            Nexus.app.toast(t('bm_copied_toast'), 'success');
-          }
+      if (!selectMode) {
+        container.querySelectorAll('[data-bm-open]').forEach((btn) => {
+          btn.addEventListener('click', () => bookmarks.openBookmarkLink(btn.dataset.bmOpen));
         });
-      });
 
-      container.querySelectorAll('[data-bm-fav]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allBookmarks.find((x) => x.id === btn.dataset.bmFav);
-          if (!item) return;
-          await Nexus.db.save('bookmarks', { ...item, favorite: !item.favorite });
-          await Nexus.app.refreshBadges();
-          await bookmarks.renderView(container);
-        });
-      });
-
-      container.querySelectorAll('[data-bm-pin]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allBookmarks.find((x) => x.id === btn.dataset.bmPin);
-          if (!item) return;
-          await Nexus.db.save('bookmarks', { ...item, pinned: !item.pinned });
-          await bookmarks.renderView(container);
-        });
-      });
-
-      container.querySelectorAll('[data-bm-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const item = allBookmarks.find((x) => x.id === btn.dataset.bmEdit);
-          if (item) bookmarks.openBookmarkModal(item);
-        });
-      });
-
-      container.querySelectorAll('[data-bm-del]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.bmDel;
-          await Nexus.db.trash('bookmarks', id);
-          await Nexus.app.refreshBadges();
-          Nexus.app.toastWithUndo(t('bm_moved_trash_toast'), async () => {
-            await Nexus.db.restore('bookmarks', id);
-            await Nexus.app.refreshBadges();
-            if (Nexus.app.getCurrentView() === 'bookmarks') await bookmarks.renderView(container);
+        container.querySelectorAll('[data-bm-copy]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allBookmarks.find((x) => x.id === btn.dataset.bmCopy);
+            if (item && (await Nexus.utils.copyText(item.url))) {
+              Nexus.app.toast(t('bm_copied_toast'), 'success');
+            }
           });
-          await bookmarks.renderView(container);
         });
-      });
+
+        container.querySelectorAll('[data-bm-fav]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allBookmarks.find((x) => x.id === btn.dataset.bmFav);
+            if (!item) return;
+            await Nexus.db.save('bookmarks', { ...item, favorite: !item.favorite });
+            await Nexus.app.refreshBadges();
+            await bookmarks.renderView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-bm-pin]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allBookmarks.find((x) => x.id === btn.dataset.bmPin);
+            if (!item) return;
+            await Nexus.db.save('bookmarks', { ...item, pinned: !item.pinned });
+            await bookmarks.renderView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-bm-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = allBookmarks.find((x) => x.id === btn.dataset.bmEdit);
+            if (item) bookmarks.openBookmarkModal(item);
+          });
+        });
+
+        container.querySelectorAll('[data-bm-del]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.bmDel;
+            await Nexus.db.trash('bookmarks', id);
+            await Nexus.app.refreshBadges();
+            Nexus.app.toastWithUndo(t('bm_moved_trash_toast'), async () => {
+              await Nexus.db.restore('bookmarks', id);
+              await Nexus.app.refreshBadges();
+              if (Nexus.app.getCurrentView() === 'bookmarks') await bookmarks.renderView(container);
+            });
+            await bookmarks.renderView(container);
+          });
+        });
+      }
     }
   };
 

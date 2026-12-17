@@ -56,9 +56,12 @@
 
     _registerServiceWorker() {
       if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
-        navigator.serviceWorker.register('./service-worker.js').catch((err) => {
-          console.warn('[Nexus] Service Worker registration skipped:', err);
-        });
+        navigator.serviceWorker
+          .register('./service-worker.js', { updateViaCache: 'none' })
+          .then((reg) => reg.update().catch(() => {}))
+          .catch((err) => {
+            console.warn('[Nexus] Service Worker registration skipped:', err);
+          });
       }
     },
 
@@ -1118,7 +1121,30 @@
       });
     },
 
+    _stopModalMedia() {
+      const bodyEl = document.getElementById('modal-body');
+      if (!bodyEl) return;
+      bodyEl.querySelectorAll('iframe').forEach((iframe) => {
+        try {
+          if (iframe.contentWindow) {
+            iframe.contentWindow.postMessage(
+              JSON.stringify({ event: 'command', func: 'stopVideo', args: [] }),
+              '*'
+            );
+          }
+        } catch (_) {}
+        iframe.src = 'about:blank';
+        iframe.remove();
+      });
+      bodyEl.querySelectorAll('video, audio').forEach((media) => {
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
+      });
+    },
+
     openModal({ title, bodyHtml, footerButtons = [], size = '' }) {
+      app._stopModalMedia();
       const backdrop = document.getElementById('modal-backdrop');
       const dialog = document.getElementById('modal-dialog');
       const titleEl = document.getElementById('modal-title');
@@ -1147,6 +1173,11 @@
     closeModal() {
       const backdrop = document.getElementById('modal-backdrop');
       backdrop.classList.remove('open');
+      app._stopModalMedia();
+      const bodyEl = document.getElementById('modal-body');
+      const footerEl = document.getElementById('modal-footer');
+      if (bodyEl) bodyEl.innerHTML = '';
+      if (footerEl) footerEl.innerHTML = '';
       if (modalOnClose) {
         const cb = modalOnClose;
         modalOnClose = null;
@@ -1213,6 +1244,68 @@
           setTimeout(() => el.remove(), 200);
         }
       }, duration);
+    },
+
+    async bulkTrash(collection, ids, onAfter) {
+      const targetIds = Array.from(new Set(ids || [])).filter(Boolean);
+      if (targetIds.length === 0) return;
+      await Promise.all(targetIds.map((id) => Nexus.db.trash(collection, id)));
+      await app.refreshBadges();
+      app.toastWithUndo(tr('bulk_trashed_toast', { count: targetIds.length }), async () => {
+        await Promise.all(targetIds.map((id) => Nexus.db.restore(collection, id)));
+        await app.refreshBadges();
+        if (onAfter) await onAfter();
+      });
+      if (onAfter) await onAfter();
+    },
+
+    renderBulkBarHtml({ selectedCount, totalCount, prefix }) {
+      const allSelected = totalCount > 0 && selectedCount === totalCount;
+      return `
+        <div class="bulk-bar" id="${prefix}-bulk-bar">
+          <div class="flex-center">
+            <strong>${tr('bulk_selected_count', { count: selectedCount })}</strong>
+            <button type="button" class="btn btn-xs" id="${prefix}-bulk-select-all">
+              ${allSelected ? tr('bulk_deselect_all') : tr('bulk_select_all')}
+            </button>
+            <button type="button" class="btn btn-xs" id="${prefix}-bulk-cancel">${tr('cancel')}</button>
+          </div>
+          <button type="button" class="btn btn-danger btn-xs" id="${prefix}-bulk-delete" ${selectedCount === 0 ? 'disabled' : ''}>
+            <i class="fa-solid fa-trash-can"></i> ${tr('bulk_delete_selected', { count: selectedCount })}
+          </button>
+        </div>
+      `;
+    },
+
+    bindBulkBar({ prefix, visibleIds, selectedSet, onChange, onDelete }) {
+      const selAllBtn = document.getElementById(`${prefix}-bulk-select-all`);
+      const cancelBtn = document.getElementById(`${prefix}-bulk-cancel`);
+      const delBtn = document.getElementById(`${prefix}-bulk-delete`);
+      if (selAllBtn) {
+        selAllBtn.addEventListener('click', () => {
+          const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+          if (allSelected) {
+            visibleIds.forEach((id) => selectedSet.delete(id));
+          } else {
+            visibleIds.forEach((id) => selectedSet.add(id));
+          }
+          onChange(true);
+        });
+      }
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+          selectedSet.clear();
+          onChange(false);
+        });
+      }
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          if (selectedSet.size === 0) return;
+          app.confirm(tr('bulk_delete_confirm', { count: selectedSet.size }), async () => {
+            await onDelete(Array.from(selectedSet));
+          });
+        });
+      }
     }
   };
 

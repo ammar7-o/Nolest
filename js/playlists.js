@@ -13,6 +13,8 @@
   }
 
   let selectedPlaylistId = null;
+  let plSelectMode = false;
+  const plSelectedIds = new Set();
 
   const playlists = {
     async getAll() {
@@ -232,7 +234,22 @@
       }
 
       container.innerHTML = `
-        <div class="cards-grid">
+        <div class="flex-between mb-2">
+          <span class="text-xs text-muted">${t('yt_tab_playlists', { count: sorted.length })}</span>
+          <button type="button" id="pl-select-toggle" class="btn btn-xs ${plSelectMode ? 'btn-primary' : ''}">
+            <i class="fa-regular fa-square-check"></i> ${t('bulk_select')}
+          </button>
+        </div>
+        ${
+          plSelectMode
+            ? Nexus.app.renderBulkBarHtml({
+                selectedCount: sorted.filter((p) => plSelectedIds.has(p.id)).length,
+                totalCount: sorted.length,
+                prefix: 'pl'
+              })
+            : ''
+        }
+        <div class="cards-grid ${plSelectMode ? 'is-select-mode' : ''}">
           ${sorted
             .map((pl) => {
               const validVideos = (pl.videoIds || []).map((id) => videoMap.get(id)).filter(Boolean);
@@ -242,8 +259,13 @@
                 Nexus.youtube.OFFLINE_VIDEO_SVG;
 
               return `
-                <div class="card card-interactive bookmark-card">
+                <div class="card card-interactive bookmark-card ${plSelectMode && plSelectedIds.has(pl.id) ? 'is-selected' : ''}" data-pl-card="${escapeHtml(pl.id)}">
                   <div class="video-thumb-wrap" data-pl-open="${escapeHtml(pl.id)}">
+                    ${
+                      plSelectMode
+                        ? `<label class="select-check-badge" data-pl-check-wrap="${escapeHtml(pl.id)}"><input type="checkbox" data-pl-check="${escapeHtml(pl.id)}" ${plSelectedIds.has(pl.id) ? 'checked' : ''} /></label>`
+                        : ''
+                    }
                     <img src="${escapeHtml(cover)}" alt="${escapeHtml(pl.title)}" onerror="this.src='${Nexus.youtube.OFFLINE_VIDEO_SVG}'" />
                     <span class="video-duration-pill"><i class="fa-solid fa-list"></i> ${t('pl_video_count_badge', { count: validVideos.length })}</span>
                   </div>
@@ -279,66 +301,122 @@
         </div>
       `;
 
-      container.querySelectorAll('[data-pl-open]').forEach((el) => {
-        el.addEventListener('click', () => {
-          selectedPlaylistId = el.dataset.plOpen;
+      const plSelectToggle = document.getElementById('pl-select-toggle');
+      if (plSelectToggle) {
+        plSelectToggle.addEventListener('click', () => {
+          plSelectMode = !plSelectMode;
+          if (!plSelectMode) plSelectedIds.clear();
           Nexus.youtube.renderView(document.getElementById('view-container'));
         });
-      });
+      }
 
-      container.querySelectorAll('[data-pl-play]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const pl = sorted.find((p) => p.id === btn.dataset.plPlay);
-          if (!pl || !pl.videoIds.length) return;
-          Nexus.youtube.openPlayerModal(pl.videoIds[0], {
-            playlistId: pl.id,
-            playlistTitle: pl.title,
-            videoIds: pl.videoIds
+      if (plSelectMode) {
+        Nexus.app.bindBulkBar({
+          prefix: 'pl',
+          visibleIds: sorted.map((p) => p.id),
+          selectedSet: plSelectedIds,
+          onChange: (keepMode) => {
+            if (keepMode === false) plSelectMode = false;
+            Nexus.youtube.renderView(document.getElementById('view-container'));
+          },
+          onDelete: async (ids) => {
+            plSelectedIds.clear();
+            plSelectMode = false;
+            await Nexus.app.bulkTrash('playlists', ids, () => {
+              if (Nexus.app.getCurrentView() === 'youtube') {
+                Nexus.youtube.renderView(document.getElementById('view-container'));
+              }
+            });
+          }
+        });
+
+        container.querySelectorAll('[data-pl-check-wrap]').forEach((wrap) => {
+          wrap.addEventListener('click', (e) => e.stopPropagation());
+        });
+
+        container.querySelectorAll('[data-pl-check]').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const id = cb.dataset.plCheck;
+            if (cb.checked) plSelectedIds.add(id);
+            else plSelectedIds.delete(id);
+            Nexus.youtube.renderView(document.getElementById('view-container'));
           });
         });
-      });
 
-      container.querySelectorAll('[data-pl-fav]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const pl = sorted.find((p) => p.id === btn.dataset.plFav);
-          if (!pl) return;
-          await Nexus.db.save('playlists', { ...pl, favorite: !pl.favorite });
-          await Nexus.app.refreshBadges();
-          Nexus.youtube.renderView(document.getElementById('view-container'));
+        container.querySelectorAll('[data-pl-card]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('input[type="checkbox"], .select-check-badge')) return;
+            const id = card.dataset.plCard;
+            if (plSelectedIds.has(id)) plSelectedIds.delete(id);
+            else plSelectedIds.add(id);
+            Nexus.youtube.renderView(document.getElementById('view-container'));
+          });
         });
-      });
+      }
 
-      container.querySelectorAll('[data-pl-pin]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const pl = sorted.find((p) => p.id === btn.dataset.plPin);
-          if (!pl) return;
-          await Nexus.db.save('playlists', { ...pl, pinned: !pl.pinned });
-          Nexus.youtube.renderView(document.getElementById('view-container'));
+      if (!plSelectMode) {
+        container.querySelectorAll('[data-pl-open]').forEach((el) => {
+          el.addEventListener('click', () => {
+            selectedPlaylistId = el.dataset.plOpen;
+            Nexus.youtube.renderView(document.getElementById('view-container'));
+          });
         });
-      });
 
-      container.querySelectorAll('[data-pl-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const pl = sorted.find((p) => p.id === btn.dataset.plEdit);
-          if (pl) playlists.openPlaylistModal(pl);
+        container.querySelectorAll('[data-pl-play]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pl = sorted.find((p) => p.id === btn.dataset.plPlay);
+            if (!pl || !pl.videoIds.length) return;
+            Nexus.youtube.openPlayerModal(pl.videoIds[0], {
+              playlistId: pl.id,
+              playlistTitle: pl.title,
+              videoIds: pl.videoIds
+            });
+          });
         });
-      });
 
-      container.querySelectorAll('[data-pl-del]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.plDel;
-          await Nexus.db.trash('playlists', id);
-          await Nexus.app.refreshBadges();
-          Nexus.app.toastWithUndo(t('pl_moved_trash_toast'), async () => {
-            await Nexus.db.restore('playlists', id);
+        container.querySelectorAll('[data-pl-fav]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pl = sorted.find((p) => p.id === btn.dataset.plFav);
+            if (!pl) return;
+            await Nexus.db.save('playlists', { ...pl, favorite: !pl.favorite });
             await Nexus.app.refreshBadges();
-            if (Nexus.app.getCurrentView() === 'youtube') {
-              Nexus.youtube.renderView(document.getElementById('view-container'));
-            }
+            Nexus.youtube.renderView(document.getElementById('view-container'));
           });
-          Nexus.youtube.renderView(document.getElementById('view-container'));
         });
-      });
+
+        container.querySelectorAll('[data-pl-pin]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pl = sorted.find((p) => p.id === btn.dataset.plPin);
+            if (!pl) return;
+            await Nexus.db.save('playlists', { ...pl, pinned: !pl.pinned });
+            Nexus.youtube.renderView(document.getElementById('view-container'));
+          });
+        });
+
+        container.querySelectorAll('[data-pl-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pl = sorted.find((p) => p.id === btn.dataset.plEdit);
+            if (pl) playlists.openPlaylistModal(pl);
+          });
+        });
+
+        container.querySelectorAll('[data-pl-del]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.plDel;
+            await Nexus.db.trash('playlists', id);
+            await Nexus.app.refreshBadges();
+            Nexus.app.toastWithUndo(t('pl_moved_trash_toast'), async () => {
+              await Nexus.db.restore('playlists', id);
+              await Nexus.app.refreshBadges();
+              if (Nexus.app.getCurrentView() === 'youtube') {
+                Nexus.youtube.renderView(document.getElementById('view-container'));
+              }
+            });
+            Nexus.youtube.renderView(document.getElementById('view-container'));
+          });
+        });
+      }
     },
 
     async _renderPlaylistDetail(container, pl, videoMap, catMap) {

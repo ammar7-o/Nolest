@@ -17,6 +17,8 @@
   let filterCategory = 'all';
   let sortBy = 'updatedAt'; // 'updatedAt' | 'createdAt' | 'title'
   let listSearch = '';
+  let selectMode = false;
+  const selectedIds = new Set();
 
   function t(key, vars) {
     return Nexus.i18n ? Nexus.i18n.t(key, vars) : key;
@@ -241,12 +243,23 @@
             <p>${t('notes_subtitle', { count: allNotes.length })}</p>
           </div>
           <div class="toolbar-group">
+            <button type="button" id="notes-select-toggle" class="btn btn-sm ${selectMode ? 'btn-primary' : ''}"><i class="fa-regular fa-square-check"></i> ${t('bulk_select')}</button>
             <button class="btn btn-sm" id="notes-import-btn"><i class="fa-solid fa-file-import"></i> ${t('notes_import_md')}</button>
             <input type="file" id="notes-import-input" accept=".txt,.md,.markdown" multiple hidden />
             <button class="btn btn-sm" id="notes-export-zip-btn"><i class="fa-solid fa-file-zipper"></i> ${t('notes_export_zip')}</button>
             <button class="btn btn-primary btn-sm" id="notes-new-btn"><i class="fa-solid fa-plus"></i> ${t('notes_new')}</button>
           </div>
         </div>
+
+        ${
+          selectMode
+            ? Nexus.app.renderBulkBarHtml({
+                selectedCount: filtered.filter((n) => selectedIds.has(n.id)).length,
+                totalCount: filtered.length,
+                prefix: 'notes'
+              })
+            : ''
+        }
 
         ${
           recentlyEdited.length > 0
@@ -300,7 +313,7 @@
               </select>
             </div>
 
-            <div class="notes-list-scroll">
+            <div class="notes-list-scroll ${selectMode ? 'is-select-mode' : ''}">
               ${
                 filtered.length === 0
                   ? `<div style="padding:24px 12px; text-align:center;" class="text-muted text-sm">${t('notes_empty_match')}<br/><button class="btn btn-xs btn-primary mt-2" id="notes-empty-create">${t('notes_create')}</button></div>`
@@ -312,9 +325,16 @@
                           .trim()
                           .slice(0, 95);
                         return `
-                          <div class="note-list-card ${isSel ? 'active' : ''}" data-note-id="${escapeHtml(n.id)}">
+                          <div class="note-list-card ${isSel ? 'active' : ''} ${selectMode && selectedIds.has(n.id) ? 'is-selected' : ''}" data-note-id="${escapeHtml(n.id)}">
                             <div class="note-list-title">
-                              <span class="truncate">${escapeHtml(n.title || t('common_untitled_note'))}</span>
+                              <span class="flex-center truncate" style="gap:6px; min-width:0;">
+                                ${
+                                  selectMode
+                                    ? `<input type="checkbox" class="select-inline-check" data-note-check="${escapeHtml(n.id)}" ${selectedIds.has(n.id) ? 'checked' : ''} />`
+                                    : ''
+                                }
+                                <span class="truncate">${escapeHtml(n.title || t('common_untitled_note'))}</span>
+                              </span>
                               <span class="flex-center" style="gap:4px; flex-shrink:0;">
                                 ${n.pinned ? `<i class="fa-solid fa-thumbtack text-xs" style="color:var(--accent);" title="${t('common_pinned')}"></i>` : ''}
                                 ${n.favorite ? `<i class="fa-solid fa-star text-xs" style="color:var(--warning);" title="${t('common_favorite')}"></i>` : ''}
@@ -353,6 +373,46 @@
       `;
 
       // Bind outer list & toolbar controls
+      const notesSelectToggle = document.getElementById('notes-select-toggle');
+      if (notesSelectToggle) {
+        notesSelectToggle.addEventListener('click', () => {
+          selectMode = !selectMode;
+          if (!selectMode) selectedIds.clear();
+          notes.renderView(container);
+        });
+      }
+
+      if (selectMode) {
+        Nexus.app.bindBulkBar({
+          prefix: 'notes',
+          visibleIds: filtered.map((n) => n.id),
+          selectedSet: selectedIds,
+          onChange: (keepMode) => {
+            if (keepMode === false) selectMode = false;
+            notes.renderView(container);
+          },
+          onDelete: async (ids) => {
+            if (ids.includes(activeNoteId)) activeNoteId = null;
+            selectedIds.clear();
+            selectMode = false;
+            await Nexus.app.bulkTrash('notes', ids, () => {
+              if (Nexus.app.getCurrentView() === 'notes') notes.renderView(container);
+            });
+          }
+        });
+
+        container.querySelectorAll('[data-note-check]').forEach((cb) => {
+          cb.addEventListener('click', (e) => e.stopPropagation());
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const id = cb.dataset.noteCheck;
+            if (cb.checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            notes.renderView(container);
+          });
+        });
+      }
+
       document.getElementById('notes-new-btn').addEventListener('click', async () => {
         await notes.createNote();
         await notes.renderView(container);
@@ -436,7 +496,15 @@
       });
 
       container.querySelectorAll('[data-note-id]').forEach((card) => {
-        card.addEventListener('click', async () => {
+        card.addEventListener('click', async (e) => {
+          if (selectMode) {
+            if (e.target.closest('input[type="checkbox"]')) return;
+            const id = card.dataset.noteId;
+            if (selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            await notes.renderView(container);
+            return;
+          }
           activeNoteId = card.dataset.noteId;
           await notes.renderView(container);
         });

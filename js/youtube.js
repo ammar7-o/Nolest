@@ -18,6 +18,8 @@
   let filterCategory = 'all';
   let sortBy = 'createdAt'; // 'createdAt' | 'title' | 'channelName'
   let searchQuery = '';
+  let selectMode = false;
+  const selectedIds = new Set();
 
   const OFFLINE_VIDEO_SVG =
     'data:image/svg+xml;utf8,' +
@@ -120,9 +122,17 @@
 
     async openVideoModal(existing = null, prefill = {}) {
       const { escapeHtml } = Nexus.utils;
-      const pickerHtml = await Nexus.categories.renderPickerHtml(
-        (existing && existing.categories) || prefill.categories || []
-      )();
+      const [pickerHtml, allPlaylists] = await Promise.all([
+        Nexus.categories.renderPickerHtml(
+          (existing && existing.categories) || prefill.categories || []
+        )(),
+        Nexus.playlists ? Nexus.playlists.getAll() : Promise.resolve([])
+      ]);
+      const selectedPlaylistSet = new Set(
+        existing
+          ? allPlaylists.filter((pl) => (pl.videoIds || []).includes(existing.id)).map((pl) => pl.id)
+          : prefill.playlistIds || []
+      );
       const initialUrl = (existing && existing.url) || prefill.url || '';
       const initialId = (existing && existing.videoId) || extractVideoId(initialUrl) || '';
 
@@ -180,6 +190,30 @@
             ${pickerHtml}
           </div>
 
+          <div class="form-group">
+            <label class="form-label">${t('yt_playlists_label')}</label>
+            <div class="cat-picker" data-pl-picker>
+              ${allPlaylists
+                .map(
+                  (pl) => `
+                <button
+                  type="button"
+                  class="cat-pick-chip ${selectedPlaylistSet.has(pl.id) ? 'selected' : ''}"
+                  data-pl-id="${escapeHtml(pl.id)}"
+                >
+                  <i class="fa-solid fa-list-ul" style="font-size:11px; opacity:0.75;"></i>
+                  ${escapeHtml(pl.title)}
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+            <div class="flex-center mt-1" style="gap:6px;">
+              <input type="text" id="yt-quick-pl-input" class="input" style="height:30px; font-size:12px;" placeholder="${t('yt_quick_pl_ph')}" />
+              <button type="button" id="yt-quick-pl-add" class="btn btn-xs"><i class="fa-solid fa-plus"></i> ${t('yt_quick_pl_add')}</button>
+            </div>
+          </div>
+
           <div class="flex-center flex-wrap" style="gap:16px;">
             <label class="flex-center" style="cursor:pointer;"><input type="checkbox" id="yt-watchlater-check" ${existing && existing.watchLater ? 'checked' : ''} /> ${t('yt_watchlater_check')}</label>
             <label class="flex-center" style="cursor:pointer;"><input type="checkbox" id="yt-watched-check" ${existing && existing.watched ? 'checked' : ''} /> ${t('yt_watched_check')}</label>
@@ -201,29 +235,58 @@
               }
               const canonicalUrl = buildWatchUrl(videoId);
               const title = document.getElementById('yt-title-input').value.trim() || `${t('qa_type_youtube')} (${videoId})`;
+              const channelName = document.getElementById('yt-channel-input').value.trim();
+              const duration = document.getElementById('yt-duration-input').value.trim();
+              const description = document.getElementById('yt-desc-input').value.trim();
+              const notesVal = document.getElementById('yt-notes-input').value.trim();
+              const categoriesVal = Nexus.categories.readPickerValues(document.getElementById('modal-body'));
+              const tagsVal = Nexus.utils.parseTagsInput(document.getElementById('yt-tags-input').value);
+              const watchLaterVal = document.getElementById('yt-watchlater-check').checked;
+              const watchedVal = document.getElementById('yt-watched-check').checked;
+              const favoriteVal = document.getElementById('yt-fav-check').checked;
+              const pinnedVal = document.getElementById('yt-pin-check').checked;
+              const selectedPlIds = new Set(
+                Array.from(document.querySelectorAll('[data-pl-picker] .cat-pick-chip.selected')).map(
+                  (btn) => btn.dataset.plId
+                )
+              );
               const dup = await youtube.findDuplicateByVideoId(videoId, existing ? existing.id : null);
 
               const doSave = async (targetExisting) => {
-                const watched = document.getElementById('yt-watched-check').checked;
                 const saved = await Nexus.db.save('videos', {
                   ...(targetExisting || {}),
                   videoId,
                   url: canonicalUrl,
                   thumbnail: (targetExisting && targetExisting.thumbnail) || getThumbnailUrl(videoId),
                   title,
-                  channelName: document.getElementById('yt-channel-input').value.trim(),
-                  duration: document.getElementById('yt-duration-input').value.trim(),
-                  description: document.getElementById('yt-desc-input').value.trim(),
-                  notes: document.getElementById('yt-notes-input').value.trim(),
-                  categories: Nexus.categories.readPickerValues(document.getElementById('modal-body')),
-                  tags: Nexus.utils.parseTagsInput(document.getElementById('yt-tags-input').value),
-                  watchLater: document.getElementById('yt-watchlater-check').checked,
-                  watched,
-                  progressPercent: watched ? 100 : (targetExisting && targetExisting.progressPercent) || 0,
-                  favorite: document.getElementById('yt-fav-check').checked,
-                  pinned: document.getElementById('yt-pin-check').checked,
+                  channelName,
+                  duration,
+                  description,
+                  notes: notesVal,
+                  categories: categoriesVal,
+                  tags: tagsVal,
+                  watchLater: watchLaterVal,
+                  watched: watchedVal,
+                  progressPercent: watchedVal ? 100 : (targetExisting && targetExisting.progressPercent) || 0,
+                  favorite: favoriteVal,
+                  pinned: pinnedVal,
                   trashed: false
                 });
+
+                if (Nexus.playlists) {
+                  const latestPlaylists = await Nexus.playlists.getAll();
+                  for (const pl of latestPlaylists) {
+                    const currentIds = Array.isArray(pl.videoIds) ? pl.videoIds : [];
+                    const hasVideo = currentIds.includes(saved.id);
+                    const shouldHave = selectedPlIds.has(pl.id);
+                    if (shouldHave && !hasVideo) {
+                      await Nexus.db.save('playlists', { ...pl, videoIds: [...currentIds, saved.id] });
+                    } else if (targetExisting && !shouldHave && hasVideo) {
+                      await Nexus.db.save('playlists', { ...pl, videoIds: currentIds.filter((id) => id !== saved.id) });
+                    }
+                  }
+                }
+
                 await Nexus.db.logActivity('videos', targetExisting ? 'updated' : 'created', saved.title, saved.id);
                 Nexus.app.closeModal();
                 await Nexus.app.refreshBadges();
@@ -250,6 +313,48 @@
 
       const body = document.getElementById('modal-body');
       Nexus.categories.bindPicker(body);
+
+      const plPicker = body.querySelector('[data-pl-picker]');
+      if (plPicker) {
+        plPicker.querySelectorAll('.cat-pick-chip').forEach((btn) => {
+          btn.addEventListener('click', () => btn.classList.toggle('selected'));
+        });
+      }
+
+      const quickPlInput = document.getElementById('yt-quick-pl-input');
+      const quickPlBtn = document.getElementById('yt-quick-pl-add');
+      if (quickPlInput && quickPlBtn && plPicker) {
+        const createQuickPlaylist = async () => {
+          const name = quickPlInput.value.trim();
+          if (!name) return;
+          const created = await Nexus.db.save('playlists', {
+            title: name,
+            description: '',
+            categories: [],
+            videoIds: [],
+            favorite: false,
+            pinned: false,
+            trashed: false
+          });
+          await Nexus.db.logActivity('playlists', 'created', created.title, created.id);
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'cat-pick-chip selected';
+          chip.dataset.plId = created.id;
+          chip.innerHTML = `<i class="fa-solid fa-list-ul" style="font-size:11px; opacity:0.75;"></i> ${escapeHtml(created.title)}`;
+          chip.addEventListener('click', () => chip.classList.toggle('selected'));
+          plPicker.appendChild(chip);
+          quickPlInput.value = '';
+          quickPlInput.focus();
+        };
+        quickPlBtn.addEventListener('click', createQuickPlaylist);
+        quickPlInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            createQuickPlaylist();
+          }
+        });
+      }
 
       const urlInput = document.getElementById('yt-url-input');
       const statusEl = document.getElementById('yt-id-status');
@@ -331,7 +436,7 @@
         const hasNext = currentIndex < queueVideos.length - 1;
         const playlistTitle = queueContext && queueContext.playlistTitle;
 
-        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(v.videoId)}?rel=0`;
+        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(v.videoId)}?rel=0&enablejsapi=1`;
 
         Nexus.app.openModal({
           title: playlistTitle ? `${playlistTitle} — ${v.title}` : v.title,
@@ -642,8 +747,21 @@
               <option value="title" ${sortBy === 'title' ? 'selected' : ''}>${t('yt_sort_title')}</option>
               <option value="channelName" ${sortBy === 'channelName' ? 'selected' : ''}>${t('yt_sort_channel')}</option>
             </select>
+            <button type="button" id="yt-select-toggle" class="btn btn-xs ${selectMode ? 'btn-primary' : ''}">
+              <i class="fa-regular fa-square-check"></i> ${t('bulk_select')}
+            </button>
           </div>
         </div>
+
+        ${
+          selectMode
+            ? Nexus.app.renderBulkBarHtml({
+                selectedCount: filtered.filter((v) => selectedIds.has(v.id)).length,
+                totalCount: filtered.length,
+                prefix: 'yt'
+              })
+            : ''
+        }
 
         ${
           filtered.length === 0
@@ -656,12 +774,17 @@
           </div>
         `
             : `
-          <div class="cards-grid">
+          <div class="cards-grid ${selectMode ? 'is-select-mode' : ''}">
             ${filtered
               .map(
                 (v) => `
-              <div class="card card-interactive bookmark-card">
+              <div class="card card-interactive bookmark-card ${selectMode && selectedIds.has(v.id) ? 'is-selected' : ''}" data-yt-card="${escapeHtml(v.id)}">
                 <div class="video-thumb-wrap" data-yt-play="${escapeHtml(v.id)}">
+                  ${
+                    selectMode
+                      ? `<label class="select-check-badge" data-yt-check-wrap="${escapeHtml(v.id)}"><input type="checkbox" data-yt-check="${escapeHtml(v.id)}" ${selectedIds.has(v.id) ? 'checked' : ''} /></label>`
+                      : ''
+                  }
                   <img src="${escapeHtml(v.thumbnail || getThumbnailUrl(v.videoId))}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.src='${OFFLINE_VIDEO_SVG}'" />
                   <div class="video-play-overlay">
                     <div class="video-play-circle"><i class="fa-solid fa-play"></i></div>
@@ -718,6 +841,58 @@
       const emptyAdd = document.getElementById('yt-empty-add');
       if (emptyAdd) emptyAdd.addEventListener('click', () => youtube.openVideoModal());
 
+      const selectToggleBtn = document.getElementById('yt-select-toggle');
+      if (selectToggleBtn) {
+        selectToggleBtn.addEventListener('click', () => {
+          selectMode = !selectMode;
+          if (!selectMode) selectedIds.clear();
+          youtube.renderView(container);
+        });
+      }
+
+      if (selectMode) {
+        Nexus.app.bindBulkBar({
+          prefix: 'yt',
+          visibleIds: filtered.map((v) => v.id),
+          selectedSet: selectedIds,
+          onChange: (keepMode) => {
+            if (keepMode === false) selectMode = false;
+            youtube.renderView(container);
+          },
+          onDelete: async (ids) => {
+            selectedIds.clear();
+            selectMode = false;
+            await Nexus.app.bulkTrash('videos', ids, () => {
+              if (Nexus.app.getCurrentView() === 'youtube') youtube.renderView(container);
+            });
+          }
+        });
+
+        tabContainer.querySelectorAll('[data-yt-check-wrap]').forEach((wrap) => {
+          wrap.addEventListener('click', (e) => e.stopPropagation());
+        });
+
+        tabContainer.querySelectorAll('[data-yt-check]').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const id = cb.dataset.ytCheck;
+            if (cb.checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            youtube.renderView(container);
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-card]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('input[type="checkbox"], .select-check-badge')) return;
+            const id = card.dataset.ytCard;
+            if (selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            youtube.renderView(container);
+          });
+        });
+      }
+
       tabContainer.querySelectorAll('[data-vf]').forEach((btn) => {
         btn.addEventListener('click', () => {
           videoFilter = btn.dataset.vf;
@@ -748,85 +923,87 @@
         }, 180)
       );
 
-      tabContainer.querySelectorAll('[data-yt-play]').forEach((el) => {
-        el.addEventListener('click', () => {
-          youtube.openPlayerModal(el.dataset.ytPlay, {
-            videoIds: filtered.map((x) => x.id)
+      if (!selectMode) {
+        tabContainer.querySelectorAll('[data-yt-play]').forEach((el) => {
+          el.addEventListener('click', () => {
+            youtube.openPlayerModal(el.dataset.ytPlay, {
+              videoIds: filtered.map((x) => x.id)
+            });
           });
         });
-      });
 
-      tabContainer.querySelectorAll('[data-yt-add-pl]').forEach((btn) => {
-        btn.addEventListener('click', () => Nexus.playlists.openAddVideoToPlaylistModal(btn.dataset.ytAddPl));
-      });
-
-      tabContainer.querySelectorAll('[data-yt-fav]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytFav);
-          if (!item) return;
-          await Nexus.db.save('videos', { ...item, favorite: !item.favorite });
-          await Nexus.app.refreshBadges();
-          youtube.renderView(container);
+        tabContainer.querySelectorAll('[data-yt-add-pl]').forEach((btn) => {
+          btn.addEventListener('click', () => Nexus.playlists.openAddVideoToPlaylistModal(btn.dataset.ytAddPl));
         });
-      });
 
-      tabContainer.querySelectorAll('[data-yt-pin]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytPin);
-          if (!item) return;
-          await Nexus.db.save('videos', { ...item, pinned: !item.pinned });
-          youtube.renderView(container);
-        });
-      });
-
-      tabContainer.querySelectorAll('[data-yt-wl]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytWl);
-          if (!item) return;
-          await Nexus.db.save('videos', { ...item, watchLater: !item.watchLater });
-          youtube.renderView(container);
-        });
-      });
-
-      tabContainer.querySelectorAll('[data-yt-watched]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytWatched);
-          if (!item) return;
-          const next = !item.watched;
-          await Nexus.db.save('videos', { ...item, watched: next, progressPercent: next ? 100 : 0 });
-          youtube.renderView(container);
-        });
-      });
-
-      tabContainer.querySelectorAll('[data-yt-copy]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytCopy);
-          if (item && (await Nexus.utils.copyText(item.url))) {
-            Nexus.app.toast(t('yt_copied_toast'), 'success');
-          }
-        });
-      });
-
-      tabContainer.querySelectorAll('[data-yt-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const item = allVideos.find((x) => x.id === btn.dataset.ytEdit);
-          if (item) youtube.openVideoModal(item);
-        });
-      });
-
-      tabContainer.querySelectorAll('[data-yt-del]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.ytDel;
-          await Nexus.db.trash('videos', id);
-          await Nexus.app.refreshBadges();
-          Nexus.app.toastWithUndo('Video moved to Trash', async () => {
-            await Nexus.db.restore('videos', id);
+        tabContainer.querySelectorAll('[data-yt-fav]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytFav);
+            if (!item) return;
+            await Nexus.db.save('videos', { ...item, favorite: !item.favorite });
             await Nexus.app.refreshBadges();
-            if (Nexus.app.getCurrentView() === 'youtube') youtube.renderView(container);
+            youtube.renderView(container);
           });
-          youtube.renderView(container);
         });
-      });
+
+        tabContainer.querySelectorAll('[data-yt-pin]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytPin);
+            if (!item) return;
+            await Nexus.db.save('videos', { ...item, pinned: !item.pinned });
+            youtube.renderView(container);
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-wl]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytWl);
+            if (!item) return;
+            await Nexus.db.save('videos', { ...item, watchLater: !item.watchLater });
+            youtube.renderView(container);
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-watched]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytWatched);
+            if (!item) return;
+            const next = !item.watched;
+            await Nexus.db.save('videos', { ...item, watched: next, progressPercent: next ? 100 : 0 });
+            youtube.renderView(container);
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-copy]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytCopy);
+            if (item && (await Nexus.utils.copyText(item.url))) {
+              Nexus.app.toast(t('yt_copied_toast'), 'success');
+            }
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = allVideos.find((x) => x.id === btn.dataset.ytEdit);
+            if (item) youtube.openVideoModal(item);
+          });
+        });
+
+        tabContainer.querySelectorAll('[data-yt-del]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.ytDel;
+            await Nexus.db.trash('videos', id);
+            await Nexus.app.refreshBadges();
+            Nexus.app.toastWithUndo('Video moved to Trash', async () => {
+              await Nexus.db.restore('videos', id);
+              await Nexus.app.refreshBadges();
+              if (Nexus.app.getCurrentView() === 'youtube') youtube.renderView(container);
+            });
+            youtube.renderView(container);
+          });
+        });
+      }
     }
   };
 
