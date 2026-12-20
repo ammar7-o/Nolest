@@ -964,7 +964,7 @@ a:hover {
    ========================================================================== */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--gap-grid);
   margin-bottom: 20px;
 }
@@ -1022,7 +1022,7 @@ a:hover {
 
 .quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 20px;
 }
@@ -2234,6 +2234,102 @@ a:hover {
   cursor: pointer;
 }
 
+/* ==========================================================================
+   YouTube Channels & Category Sections
+   ========================================================================== */
+.channel-card {
+  position: relative;
+}
+
+.channel-avatar {
+  position: relative;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1px solid var(--border);
+  overflow: visible;
+}
+
+.channel-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.channel-avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  letter-spacing: 0.02em;
+}
+
+.channel-yt-dot {
+  position: absolute;
+  bottom: -2px;
+  inset-inline-end: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: #ef4444;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+}
+
+.channel-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ch-chip-count {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.channel-cat-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.channel-cat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.channel-cat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.channel-cat-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
 </style>
   <style data-source="./css/responsive.css">
 /* ==========================================================================
@@ -2264,7 +2360,7 @@ a:hover {
     grid-template-columns: 1fr;
   }
   .quick-actions-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   }
 }
 
@@ -2417,6 +2513,11 @@ a:hover {
           <i class="fa-brands fa-youtube"></i>
           <span class="nav-label" data-i18n="nav_youtube">YouTube Library</span>
           <span class="nav-badge" id="nav-count-videos">0</span>
+        </button>
+        <button class="nav-item" data-view="channels" title="YouTube Channels" data-i18n-title="nav_channels">
+          <i class="fa-solid fa-tv"></i>
+          <span class="nav-label" data-i18n="nav_channels">YouTube Channels</span>
+          <span class="nav-badge" id="nav-count-channels">0</span>
         </button>
 
         <div class="sidebar-section-title" data-i18n="nav_section_organize">Organize</div>
@@ -3836,6 +3937,7 @@ return He}()
     'bookmarkFolders',
     'videos',
     'playlists',
+    'channels',
     'categories',
     'tags',
     'settings',
@@ -4424,13 +4526,14 @@ Tip: You can edit or delete this welcome note anytime.
     },
 
     async exportAllData() {
-      const [notes, bookmarks, bookmarkFolders, videos, playlists, categories, tags, settings, activity] =
+      const [notes, bookmarks, bookmarkFolders, videos, playlists, channels, categories, tags, settings, activity] =
         await Promise.all([
           db.getAll('notes', { includeTrashed: true }),
           db.getAll('bookmarks', { includeTrashed: true }),
           db.getAll('bookmarkFolders', { includeTrashed: true }),
           db.getAll('videos', { includeTrashed: true }),
           db.getAll('playlists', { includeTrashed: true }),
+          db.getAll('channels', { includeTrashed: true }),
           db.getAll('categories', { includeTrashed: true }),
           db.getAll('tags', { includeTrashed: true }),
           db.getAll('settings', { includeTrashed: true }),
@@ -4447,6 +4550,7 @@ Tip: You can edit or delete this welcome note anytime.
           bookmarkFolders,
           videos,
           playlists,
+          channels,
           categories,
           tags,
           settings,
@@ -4475,7 +4579,7 @@ Tip: You can edit or delete this welcome note anytime.
       }
 
       if (allowed.has('categories')) {
-        for (const col of ['notes', 'bookmarks', 'videos', 'playlists']) {
+        for (const col of ['notes', 'bookmarks', 'videos', 'playlists', 'channels']) {
           const items = await db.getAll(col, { includeTrashed: true });
           for (const item of items) {
             if (Array.isArray(item.categories) && item.categories.length) {
@@ -4506,7 +4610,7 @@ Tip: You can edit or delete this welcome note anytime.
     },
 
     async getStorageStats() {
-      const collections = ['notes', 'bookmarks', 'bookmarkFolders', 'videos', 'playlists', 'categories', 'tags', 'activity'];
+      const collections = ['notes', 'bookmarks', 'bookmarkFolders', 'videos', 'playlists', 'channels', 'categories', 'tags', 'activity'];
       const counts = {};
       let estimatedBytes = 0;
 
@@ -4580,6 +4684,7 @@ Tip: You can edit or delete this welcome note anytime.
       nav_notes: 'Notes',
       nav_bookmarks: 'Bookmarks',
       nav_youtube: 'YouTube Library',
+      nav_channels: 'YouTube Channels',
       nav_categories: 'Categories',
       nav_favorites: 'Favorites',
       nav_recent: 'Recently Added',
@@ -4588,7 +4693,7 @@ Tip: You can edit or delete this welcome note anytime.
       nav_settings: 'Settings',
       status_local_ready: 'Local • Offline Ready',
       status_offline_active: 'Offline Mode Active',
-      search_placeholder: 'Search notes, bookmarks, videos, playlists, tags...',
+      search_placeholder: 'Search notes, bookmarks, videos, channels, playlists, tags...',
       search_filter_category: 'Filter items by category',
       search_no_matches: 'No matches for "{query}"',
       quick_add: 'Quick Add',
@@ -4619,6 +4724,7 @@ Tip: You can edit or delete this welcome note anytime.
       bookmark: 'Bookmark',
       video: 'Video',
       playlist: 'Playlist',
+      channel: 'Channel',
       categories: 'Categories',
       tags: 'Tags',
       description: 'Description',
@@ -4663,6 +4769,7 @@ Tip: You can edit or delete this welcome note anytime.
       dash_kpi_bookmarks: 'Bookmarks',
       dash_kpi_videos: 'YouTube Videos',
       dash_kpi_playlists: 'Playlists',
+      dash_kpi_channels: 'YouTube Channels',
       dash_kpi_favorites: 'Favorites',
       qa_new_note: 'New Note',
       qa_new_note_sub: 'Write a note',
@@ -4670,6 +4777,8 @@ Tip: You can edit or delete this welcome note anytime.
       qa_new_bookmark_sub: 'Save a web URL',
       qa_new_video: 'Add YouTube Video',
       qa_new_video_sub: 'Save video & notes',
+      qa_new_channel: 'Save YouTube Channel',
+      qa_new_channel_sub: 'Save & categorize channel',
       qa_new_playlist: 'Create Playlist',
       qa_new_playlist_sub: 'Curate videos',
       dash_pinned_title: 'Pinned Quick Access',
@@ -4952,6 +5061,61 @@ Tip: You can edit or delete this welcome note anytime.
       pl_remove: 'Remove from playlist',
       pl_drag: 'Drag to reorder',
 
+      // YouTube Channels
+      ch_title: 'YouTube Channels',
+      ch_subtitle: '{channels} channels • {categories} categories • Organized locally offline',
+      ch_layout_title: 'Switch layout',
+      ch_view_by_cat: 'By Category',
+      ch_view_grid: 'All Grid',
+      ch_add_btn: 'Add Channel',
+      ch_add_here: 'Add Channel',
+      ch_uncategorized: 'Uncategorized',
+      ch_search: 'Search channels or @handles...',
+      ch_sort_recent: 'Sort: Recently Added',
+      ch_sort_name: 'Sort: Name A–Z',
+      ch_sort_category: 'Sort: Category',
+      ch_empty_title: 'No YouTube channels saved yet',
+      ch_empty_desc: 'Save your favorite YouTube channels and organize them by category for quick access.',
+      ch_modal_add: 'Save YouTube Channel',
+      ch_modal_edit: 'Edit YouTube Channel',
+      ch_url_label: 'YouTube Channel URL or @handle *',
+      ch_url_ph: 'https://www.youtube.com/@Fireship or @handle',
+      ch_url_hint: 'Paste any YouTube channel URL (@handle, /channel/UC..., /c/..., /user/...) or @handle.',
+      ch_url_invalid_hint: 'Enter a valid YouTube channel URL or @handle (not a single video watch link).',
+      ch_handle_detected: 'Detected channel: {handle}',
+      ch_name_label: 'Channel Name *',
+      ch_name_ph: 'e.g. Fireship, 3Blue1Brown',
+      ch_handle_label: 'Handle / Slug',
+      ch_handle_ph: '@channelhandle',
+      ch_avatar_label: 'Avatar Image URL (optional)',
+      ch_avatar_ph: 'https://.../avatar.jpg (auto-monogram if empty)',
+      ch_tags_label: 'Tags (comma-separated)',
+      ch_tags_ph: 'coding, science, podcasts',
+      ch_desc_label: 'Description',
+      ch_desc_ph: 'What kind of content does this channel make?',
+      ch_notes_label: 'Personal Notes',
+      ch_notes_ph: 'Favorite series, upload schedule, or reminders...',
+      ch_quick_cat_ph: 'Quick create category...',
+      ch_quick_cat_add: 'New Category',
+      ch_fav_check: 'Favorite',
+      ch_pin_check: 'Pinned',
+      ch_save_btn: 'Save Channel',
+      ch_invalid_url_toast: 'Please enter a valid YouTube channel URL or @handle',
+      ch_name_required: 'Channel name is required',
+      ch_dup_confirm: 'Channel "{name}" is already saved. Update the existing entry instead?',
+      ch_dup_detected: 'Duplicate channel detected: "{name}"',
+      ch_added_toast: 'YouTube channel saved',
+      ch_updated_toast: 'YouTube channel updated',
+      ch_not_found: 'Channel not found',
+      ch_copy_link: 'Copy Link',
+      ch_copied_toast: 'Channel link copied',
+      ch_open_channel: 'Open Channel',
+      ch_open_youtube: 'Open on YouTube',
+      ch_pin_title: 'Pin',
+      ch_fav_title: 'Favorite',
+      ch_saved_videos_tip: 'Saved videos from this channel in YouTube Library',
+      ch_moved_trash_toast: 'Channel moved to Trash',
+
       // Categories, Favorites, Recent, Trash
       cat_subtitle: 'Organize notes, bookmarks, videos, and playlists with shared categories',
       cat_new: 'New Category',
@@ -4977,6 +5141,7 @@ Tip: You can edit or delete this welcome note anytime.
       cat_bookmarks_badge: '{count} bookmarks',
       cat_videos_badge: '{count} videos',
       cat_playlists_badge: '{count} playlists',
+      cat_channels_badge: '{count} channels',
       cat_default_education: 'Education',
       cat_default_programming: 'Programming',
       cat_default_technology: 'Technology',
@@ -5159,13 +5324,17 @@ Tip: You can edit or delete this welcome note anytime.
       qa_type_note: 'Note',
       qa_type_bookmark: 'Web Bookmark',
       qa_type_youtube: 'YouTube Video',
+      qa_type_channel: 'YouTube Channel',
       qa_title_opt: 'Title (optional — auto-filled if blank)',
       qa_more_opts: 'More Options...',
       qa_quick_save: 'Quick Save',
       qa_enter_content: 'Please enter content or a URL',
       qa_invalid_yt: 'Invalid YouTube URL',
+      qa_invalid_ch: 'Invalid YouTube channel URL or @handle',
       qa_dup_video: 'Video "{title}" is already in your library',
       qa_video_saved: 'YouTube video quick-saved',
+      qa_dup_channel: 'Channel "{name}" is already saved',
+      qa_channel_saved: 'YouTube channel quick-saved',
       qa_dup_bookmark: 'Bookmark "{title}" already exists',
       qa_bookmark_saved: 'Bookmark quick-saved',
       qa_note_saved: 'Quick note saved',
@@ -5182,7 +5351,7 @@ Tip: You can edit or delete this welcome note anytime.
       app_shortcut_search: 'Focus Global Search',
       app_shortcut_capture: 'Universal Quick Capture',
       app_shortcut_sidebar: 'Toggle Sidebar',
-      app_shortcut_goto1: 'Go to Dashboard / Notes / Bookmarks / YouTube',
+      app_shortcut_goto1: 'Go to Dashboard / Notes / Bookmarks / YouTube / Channels',
       app_shortcut_goto2: 'Go to Categories / Favorites / Recent / Trash',
       app_shortcut_goto3: 'Go to Import & Export / Settings',
       app_shortcut_editor: 'Editor: Save note',
@@ -5191,6 +5360,7 @@ Tip: You can edit or delete this welcome note anytime.
       entity_bookmarks: 'bookmarks',
       entity_videos: 'videos',
       entity_playlists: 'playlists',
+      entity_channels: 'channels',
       entity_categories: 'categories',
       entity_system: 'system',
       entity_backup: 'backup',
@@ -5231,6 +5401,7 @@ Tip: You can edit or delete this welcome note anytime.
       nav_notes: 'الملاحظات',
       nav_bookmarks: 'الإشارات المرجعية',
       nav_youtube: 'مكتبة يوتيوب',
+      nav_channels: 'قنوات يوتيوب',
       nav_categories: 'التصنيفات',
       nav_favorites: 'المفضلة',
       nav_recent: 'المضاف حديثاً',
@@ -5239,7 +5410,7 @@ Tip: You can edit or delete this welcome note anytime.
       nav_settings: 'الإعدادات',
       status_local_ready: 'محلي • جاهز دون إنترنت',
       status_offline_active: 'وضع عدم الاتصال نشط',
-      search_placeholder: 'ابحث في الملاحظات والروابط والفيديوهات والقوائم والوسوم...',
+      search_placeholder: 'ابحث في الملاحظات والروابط والفيديوهات والقنوات والقوائم والوسوم...',
       search_filter_category: 'تصفية العناصر حسب التصنيف',
       search_no_matches: 'لا توجد نتائج لـ "{query}"',
       quick_add: 'إضافة سريعة',
@@ -5270,6 +5441,7 @@ Tip: You can edit or delete this welcome note anytime.
       bookmark: 'إشارة مرجعية',
       video: 'فيديو',
       playlist: 'قائمة تشغيل',
+      channel: 'قناة',
       categories: 'التصنيفات',
       tags: 'الوسوم',
       description: 'الوصف',
@@ -5314,6 +5486,7 @@ Tip: You can edit or delete this welcome note anytime.
       dash_kpi_bookmarks: 'الإشارات المرجعية',
       dash_kpi_videos: 'فيديوهات يوتيوب',
       dash_kpi_playlists: 'قوائم التشغيل',
+      dash_kpi_channels: 'قنوات يوتيوب',
       dash_kpi_favorites: 'المفضلة',
       qa_new_note: 'ملاحظة جديدة',
       qa_new_note_sub: 'اكتب ملاحظة',
@@ -5321,6 +5494,8 @@ Tip: You can edit or delete this welcome note anytime.
       qa_new_bookmark_sub: 'حفظ موقع ويب',
       qa_new_video: 'إضافة فيديو يوتيوب',
       qa_new_video_sub: 'حفظ الفيديو وملاحظاته',
+      qa_new_channel: 'حفظ قناة يوتيوب',
+      qa_new_channel_sub: 'حفظ القناة وتصنيفها',
       qa_new_playlist: 'إنشاء قائمة تشغيل',
       qa_new_playlist_sub: 'تنظيم الفيديوهات',
       dash_pinned_title: 'الوصول السريع المثبت',
@@ -5603,6 +5778,61 @@ Tip: You can edit or delete this welcome note anytime.
       pl_remove: 'إزالة من القائمة',
       pl_drag: 'اسحب لإعادة الترتيب',
 
+      // YouTube Channels
+      ch_title: 'قنوات يوتيوب',
+      ch_subtitle: '{channels} قناة • {categories} تصنيف • منظمة محلياً دون اتصال',
+      ch_layout_title: 'تبديل طريقة العرض',
+      ch_view_by_cat: 'حسب التصنيف',
+      ch_view_grid: 'عرض شبكي',
+      ch_add_btn: 'إضافة قناة',
+      ch_add_here: 'إضافة قناة',
+      ch_uncategorized: 'بدون تصنيف',
+      ch_search: 'ابحث في القنوات أو @المعرّف...',
+      ch_sort_recent: 'الترتيب: المضاف حديثاً',
+      ch_sort_name: 'الترتيب: الاسم أ–ي',
+      ch_sort_category: 'الترتيب: التصنيف',
+      ch_empty_title: 'لا توجد قنوات يوتيوب محفوظة بعد',
+      ch_empty_desc: 'احفظ قنواتك المفضلة على يوتيوب ونظّمها في تصنيفات للوصول السريع.',
+      ch_modal_add: 'حفظ قناة يوتيوب',
+      ch_modal_edit: 'تعديل قناة يوتيوب',
+      ch_url_label: 'رابط قناة يوتيوب أو @المعرّف *',
+      ch_url_ph: 'https://www.youtube.com/@Fireship أو @handle',
+      ch_url_hint: 'الصق أي رابط قناة يوتيوب (@handle أو /channel/UC... أو /c/... أو /user/...) أو @handle.',
+      ch_url_invalid_hint: 'أدخل رابط قناة يوتيوب صالحاً أو @معرّف (وليس رابط فيديو فردي).',
+      ch_handle_detected: 'تم التعرف على القناة: {handle}',
+      ch_name_label: 'اسم القناة *',
+      ch_name_ph: 'مثال: Fireship، الدحيح',
+      ch_handle_label: 'المعرّف / Handle',
+      ch_handle_ph: '@channelhandle',
+      ch_avatar_label: 'رابط صورة القناة (اختياري)',
+      ch_avatar_ph: 'https://.../avatar.jpg (أيقونة أحرف تلقائية إذا تُرك فارغاً)',
+      ch_tags_label: 'الوسوم (مفصولة بفاصلة)',
+      ch_tags_ph: 'برمجة، علوم، بودكاست',
+      ch_desc_label: 'الوصف',
+      ch_desc_ph: 'ما نوع المحتوى الذي تقدمه هذه القناة؟',
+      ch_notes_label: 'ملاحظاتك الشخصية',
+      ch_notes_ph: 'السلاسل المفضلة أو مواعيد النشر أو تذكيرات...',
+      ch_quick_cat_ph: 'إنشاء تصنيف سريع...',
+      ch_quick_cat_add: 'تصنيف جديد',
+      ch_fav_check: 'المفضلة',
+      ch_pin_check: 'مثبت',
+      ch_save_btn: 'حفظ القناة',
+      ch_invalid_url_toast: 'يرجى إدخال رابط قناة يوتيوب صالح أو @معرّف',
+      ch_name_required: 'اسم القناة مطلوب',
+      ch_dup_confirm: 'القناة "{name}" محفوظة مسبقاً. هل تريد تحديث السجل الحالي بدلاً من ذلك؟',
+      ch_dup_detected: 'تم اكتشاف قناة مكررة: "{name}"',
+      ch_added_toast: 'تم حفظ قناة يوتيوب',
+      ch_updated_toast: 'تم تحديث قناة يوتيوب',
+      ch_not_found: 'القناة غير موجودة',
+      ch_copy_link: 'نسخ الرابط',
+      ch_copied_toast: 'تم نسخ رابط القناة',
+      ch_open_channel: 'فتح القناة',
+      ch_open_youtube: 'فتح في يوتيوب',
+      ch_pin_title: 'تثبيت',
+      ch_fav_title: 'المفضلة',
+      ch_saved_videos_tip: 'الفيديوهات المحفوظة من هذه القناة في مكتبة يوتيوب',
+      ch_moved_trash_toast: 'تم نقل القناة إلى سلة المحذوفات',
+
       // Categories, Favorites, Recent, Trash
       cat_subtitle: 'نظّم الملاحظات والروابط والفيديوهات وقوائم التشغيل بتصنيفات مشتركة',
       cat_new: 'تصنيف جديد',
@@ -5628,6 +5858,7 @@ Tip: You can edit or delete this welcome note anytime.
       cat_bookmarks_badge: '{count} إشارة',
       cat_videos_badge: '{count} فيديو',
       cat_playlists_badge: '{count} قائمة',
+      cat_channels_badge: '{count} قناة',
       cat_default_education: 'التعليم',
       cat_default_programming: 'البرمجة',
       cat_default_technology: 'التقنية',
@@ -5810,13 +6041,17 @@ Tip: You can edit or delete this welcome note anytime.
       qa_type_note: 'ملاحظة',
       qa_type_bookmark: 'إشارة مرجعية',
       qa_type_youtube: 'فيديو يوتيوب',
+      qa_type_channel: 'قناة يوتيوب',
       qa_title_opt: 'العنوان (اختياري — يُملأ تلقائياً إذا تُرك فارغاً)',
       qa_more_opts: 'خيارات إضافية...',
       qa_quick_save: 'حفظ سريع',
       qa_enter_content: 'يرجى إدخال محتوى أو رابط',
       qa_invalid_yt: 'رابط يوتيوب غير صالح',
+      qa_invalid_ch: 'رابط قناة يوتيوب أو @المعرّف غير صالح',
       qa_dup_video: 'الفيديو "{title}" موجود مسبقاً في مكتبتك',
       qa_video_saved: 'تم حفظ فيديو يوتيوب سريعاً',
+      qa_dup_channel: 'القناة "{name}" محفوظة مسبقاً',
+      qa_channel_saved: 'تم حفظ قناة يوتيوب سريعاً',
       qa_dup_bookmark: 'الرابط "{title}" موجود مسبقاً',
       qa_bookmark_saved: 'تم حفظ الرابط سريعاً',
       qa_note_saved: 'تم حفظ الملاحظة السريعة',
@@ -5833,7 +6068,7 @@ Tip: You can edit or delete this welcome note anytime.
       app_shortcut_search: 'التركيز على البحث الشامل',
       app_shortcut_capture: 'التقاط سريع شامل',
       app_shortcut_sidebar: 'إظهار/إخفاء الشريط الجانبي',
-      app_shortcut_goto1: 'الانتقال إلى لوحة التحكم / الملاحظات / الروابط / يوتيوب',
+      app_shortcut_goto1: 'الانتقال إلى لوحة التحكم / الملاحظات / الروابط / يوتيوب / القنوات',
       app_shortcut_goto2: 'الانتقال إلى التصنيفات / المفضلة / المضاف حديثاً / السلة',
       app_shortcut_goto3: 'الانتقال إلى الاستيراد والتصدير / الإعدادات',
       app_shortcut_editor: 'المحرر: حفظ الملاحظة',
@@ -5842,6 +6077,7 @@ Tip: You can edit or delete this welcome note anytime.
       entity_bookmarks: 'الإشارات المرجعية',
       entity_videos: 'الفيديوهات',
       entity_playlists: 'قوائم التشغيل',
+      entity_channels: 'القنوات',
       entity_categories: 'التصنيفات',
       entity_system: 'النظام',
       entity_backup: 'النسخ الاحتياطي',
@@ -6124,6 +6360,12 @@ Tip: You can edit or delete this welcome note anytime.
           icon: 'fa-solid fa-list-ul',
           count: stats.counts.playlists || 0
         },
+        {
+          id: 'channels',
+          label: t('nav_channels'),
+          icon: 'fa-solid fa-tv',
+          count: stats.counts.channels || 0
+        },
         { id: 'categories', label: t('categories'), icon: 'fa-solid fa-tags', count: stats.counts.categories || 0 }
       ];
 
@@ -6231,6 +6473,7 @@ Tip: You can edit or delete this welcome note anytime.
                 <option value="notes" ${s.defaultView === 'notes' ? 'selected' : ''}>${t('nav_notes')}</option>
                 <option value="bookmarks" ${s.defaultView === 'bookmarks' ? 'selected' : ''}>${t('nav_bookmarks')}</option>
                 <option value="youtube" ${s.defaultView === 'youtube' ? 'selected' : ''}>${t('nav_youtube')}</option>
+                <option value="channels" ${s.defaultView === 'channels' ? 'selected' : ''}>${t('nav_channels')}</option>
                 <option value="favorites" ${s.defaultView === 'favorites' ? 'selected' : ''}>${t('nav_favorites')}</option>
               </select>
             </div>
@@ -6266,8 +6509,8 @@ Tip: You can edit or delete this welcome note anytime.
 
             <div class="list-stack mb-2">
               <div class="list-row" style="cursor:default;">
-                <span>${t('nav_notes')} / ${t('nav_bookmarks')} / ${t('yt_title')} / ${t('dash_kpi_playlists')}</span>
-                <strong>${stats.counts.notes} / ${stats.counts.bookmarks} / ${stats.counts.videos} / ${stats.counts.playlists}</strong>
+                <span>${t('nav_notes')} / ${t('nav_bookmarks')} / ${t('yt_title')} / ${t('dash_kpi_playlists')} / ${t('nav_channels')}</span>
+                <strong>${stats.counts.notes} / ${stats.counts.bookmarks} / ${stats.counts.videos} / ${stats.counts.playlists} / ${stats.counts.channels || 0}</strong>
               </div>
               <div class="list-row" style="cursor:default;">
                 <span>${t('categories')} / ${t('tags')}</span>
@@ -6823,12 +7066,13 @@ Tip: You can edit or delete this welcome note anytime.
 
     async renderView(container, initialCatId = null) {
       if (initialCatId !== null) selectedCategoryId = initialCatId;
-      const [catList, notes, bookmarks, videos, playlists] = await Promise.all([
+      const [catList, notes, bookmarks, videos, playlists, channels] = await Promise.all([
         categories.getAll(),
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const { escapeHtml } = Nexus.utils;
@@ -6839,7 +7083,8 @@ Tip: You can edit or delete this welcome note anytime.
           notes: notes.filter(match).length,
           bookmarks: bookmarks.filter(match).length,
           videos: videos.filter(match).length,
-          playlists: playlists.filter(match).length
+          playlists: playlists.filter(match).length,
+          channels: channels.filter(match).length
         };
       };
 
@@ -6853,7 +7098,8 @@ Tip: You can edit or delete this welcome note anytime.
           const fBookmarks = bookmarks.filter(match);
           const fVideos = videos.filter(match);
           const fPlaylists = playlists.filter(match);
-          const total = fNotes.length + fBookmarks.length + fVideos.length + fPlaylists.length;
+          const fChannels = channels.filter(match);
+          const total = fNotes.length + fBookmarks.length + fVideos.length + fPlaylists.length + fChannels.length;
 
           detailHtml = `
             <div class="card mt-3">
@@ -6912,6 +7158,16 @@ Tip: You can edit or delete this welcome note anytime.
                   `
                     )
                     .join('')}
+                  ${fChannels
+                    .map(
+                      (ch) => `
+                    <div class="list-row" data-open-type="channel" data-open-id="${escapeHtml(ch.id)}">
+                      <span class="flex-center"><i class="fa-solid fa-tv text-muted"></i> <strong>${escapeHtml(ch.name)}</strong> ${ch.handle ? `<span class="text-xs text-muted">${escapeHtml(ch.handle)}</span>` : ''}</span>
+                      <span class="badge">${t('channel')}</span>
+                    </div>
+                  `
+                    )
+                    .join('')}
                 </div>
               `
               }
@@ -6937,7 +7193,7 @@ Tip: You can edit or delete this welcome note anytime.
           ${catList
             .map((cat) => {
               const counts = countForCat(cat.id);
-              const total = counts.notes + counts.bookmarks + counts.videos + counts.playlists;
+              const total = counts.notes + counts.bookmarks + counts.videos + counts.playlists + counts.channels;
               const isSel = selectedCategoryId === cat.id;
               return `
                 <div class="card card-interactive" style="${isSel ? `border-color:${cat.color}; box-shadow:0 0 0 2px ${cat.color}25;` : ''}">
@@ -6965,6 +7221,7 @@ Tip: You can edit or delete this welcome note anytime.
                     <span class="badge">${t('cat_bookmarks_badge', { count: counts.bookmarks })}</span>
                     <span class="badge">${t('cat_videos_badge', { count: counts.videos })}</span>
                     <span class="badge">${t('cat_playlists_badge', { count: counts.playlists })}</span>
+                    <span class="badge">${t('cat_channels_badge', { count: counts.channels })}</span>
                   </div>
                 </div>
               `;
@@ -10482,6 +10739,978 @@ ${uncategorized.map(renderLink).join('\n')}
 })(window);
 
 </script>
+  <script data-source="./js/channels.js">
+/**
+ * Nexus YouTube Channels Module
+ * Save, categorize, search, and organize favorite YouTube channels offline-first
+ * with URL/@handle parsing, duplicate detection, category grouping, and quick capture.
+ */
+(function (global) {
+  'use strict';
+
+  const Nexus = (global.Nexus = global.Nexus || {});
+
+  function t(key, vars) {
+    return Nexus.i18n ? Nexus.i18n.t(key, vars) : key;
+  }
+
+  let viewMode = 'categories'; // 'categories' | 'grid'
+  let channelFilter = 'all'; // 'all' | 'pinned' | 'favorites'
+  let filterCategory = 'all'; // 'all' | 'uncategorized' | categoryId
+  let sortBy = 'createdAt'; // 'createdAt' | 'name' | 'category'
+  let searchQuery = '';
+  let selectMode = false;
+  const selectedIds = new Set();
+
+  const AVATAR_COLORS = [
+    '#6366f1',
+    '#3b82f6',
+    '#06b6d4',
+    '#10b981',
+    '#f59e0b',
+    '#ef4444',
+    '#ec4899',
+    '#8b5cf6',
+    '#14b8a6'
+  ];
+
+  const CHANNEL_SUBPATHS = new Set([
+    'featured',
+    'videos',
+    'shorts',
+    'streams',
+    'live',
+    'playlists',
+    'community',
+    'posts',
+    'channels',
+    'about',
+    'search',
+    'store',
+    'podcasts',
+    'releases'
+  ]);
+
+  function colorForName(name) {
+    const str = String(name || 'CH');
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash * 31 + str.charCodeAt(i)) | 0;
+    }
+    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+  }
+
+  function initialsForName(name) {
+    const parts = String(name || '')
+      .replace(/^@+/, '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!parts.length) return 'YT';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function autoAvatarUrl(ch) {
+    // Best-effort public avatar (no API key). Falls back to initials via onerror.
+    const handle = String((ch && (ch.handle || '')) || '').trim();
+    if (handle.startsWith('@')) {
+      return `https://unavatar.io/youtube/${encodeURIComponent(handle.toLowerCase())}`;
+    }
+    return '';
+  }
+
+  /**
+   * Parse a YouTube channel URL or @handle into a canonical channel object.
+   * Returns null if input is clearly not a YouTube channel URL or @handle.
+   */
+  function parseChannelUrl(input) {
+    const raw = String(input || '').trim();
+    if (!raw) return null;
+
+    // Bare @handle input (e.g. "@Fireship")
+    if (/^@[a-zA-Z0-9._-]{2,100}$/.test(raw)) {
+      const cleanHandle = raw;
+      return {
+        url: `https://www.youtube.com/${cleanHandle}`,
+        handle: cleanHandle,
+        channelKey: `handle:${cleanHandle.toLowerCase()}`,
+        suggestedName: cleanHandle.slice(1).replace(/[._-]+/g, ' ')
+      };
+    }
+
+    try {
+      const normalized = /^[a-zA-Z]+:\/\//.test(raw) ? raw : `https://${raw}`;
+      const u = new URL(normalized);
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      if (!host.endsWith('youtube.com') && host !== 'youtube.com') {
+        return null;
+      }
+
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (!parts.length) return null;
+
+      // Reject single-video / playlist / watch endpoints
+      const first = parts[0];
+      const firstLower = first.toLowerCase();
+      if (['watch', 'shorts', 'embed', 'live', 'playlist', 'results', 'feed'].includes(firstLower)) {
+        return null;
+      }
+
+      // /@handle(/videos|...)
+      if (first.startsWith('@') && first.length > 1) {
+        const handle = first;
+        return {
+          url: `https://www.youtube.com/${handle}`,
+          handle,
+          channelKey: `handle:${handle.toLowerCase()}`,
+          suggestedName: handle.slice(1).replace(/[._-]+/g, ' ')
+        };
+      }
+
+      // /channel/UC...
+      if (firstLower === 'channel' && parts[1]) {
+        const chId = parts[1];
+        return {
+          url: `https://www.youtube.com/channel/${encodeURIComponent(chId)}`,
+          handle: chId,
+          channelKey: `id:${chId.toLowerCase()}`,
+          suggestedName: ''
+        };
+      }
+
+      // /c/CustomName or /user/Username
+      if ((firstLower === 'c' || firstLower === 'user') && parts[1]) {
+        const slug = parts[1];
+        return {
+          url: `https://www.youtube.com/${firstLower}/${encodeURIComponent(slug)}`,
+          handle: `${firstLower}/${slug}`,
+          channelKey: `${firstLower}:${slug.toLowerCase()}`,
+          suggestedName: decodeURIComponent(slug).replace(/[._-]+/g, ' ')
+        };
+      }
+
+      // Legacy custom URL directly under root: youtube.com/Fireship(/videos)
+      if (!CHANNEL_SUBPATHS.has(firstLower)) {
+        return {
+          url: `https://www.youtube.com/${encodeURIComponent(first)}`,
+          handle: first,
+          channelKey: `custom:${firstLower}`,
+          suggestedName: decodeURIComponent(first).replace(/[._-]+/g, ' ')
+        };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function formatCategorySortKey(ch, catMap) {
+    if (!Array.isArray(ch.categories) || !ch.categories.length) return 'zzz';
+    const cat = catMap.get(ch.categories[0]);
+    return cat ? cat.name.toLowerCase() : 'zzz';
+  }
+
+  const channels = {
+    parseChannelUrl,
+    AVATAR_COLORS,
+
+    async getAll() {
+      return await Nexus.db.getAll('channels');
+    },
+
+    async findDuplicate(parsed, excludeId = null) {
+      if (!parsed) return null;
+      const all = await channels.getAll();
+      return (
+        all.find(
+          (ch) =>
+            ch.id !== excludeId &&
+            ((parsed.channelKey && ch.channelKey === parsed.channelKey) ||
+              Nexus.utils.canonicalUrlKey(ch.url) === Nexus.utils.canonicalUrlKey(parsed.url))
+        ) || null
+      );
+    },
+
+    async openChannelModal(existing = null, prefill = {}) {
+      const { escapeHtml } = Nexus.utils;
+      const initialCats = (existing && existing.categories) || prefill.categories || [];
+      const pickerHtml = await Nexus.categories.renderPickerHtml(initialCats)();
+      const initialUrl = (existing && existing.url) || prefill.url || '';
+      const initialParsed = parseChannelUrl(initialUrl);
+
+      Nexus.app.openModal({
+        title: existing ? t('ch_modal_edit') : t('ch_modal_add'),
+        bodyHtml: `
+          <div class="form-group">
+            <label class="form-label" for="ch-url-input">${t('ch_url_label')}</label>
+            <input type="text" id="ch-url-input" class="input" value="${escapeHtml(initialUrl)}" placeholder="${t('ch_url_ph')}" />
+            <div id="ch-url-status" class="text-xs text-muted mt-1">
+              ${
+                initialParsed
+                  ? t('ch_handle_detected', { handle: `<code>${escapeHtml(initialParsed.handle)}</code>` })
+                  : t('ch_url_hint')
+              }
+            </div>
+            <div id="ch-dup-warning" class="text-xs" style="color:var(--warning); display:none; margin-top:4px;"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="ch-name-input">${t('ch_name_label')}</label>
+              <input type="text" id="ch-name-input" class="input" value="${escapeHtml((existing && existing.name) || prefill.name || '')}" placeholder="${t('ch_name_ph')}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ch-handle-input">${t('ch_handle_label')}</label>
+              <input type="text" id="ch-handle-input" class="input" value="${escapeHtml((existing && existing.handle) || (initialParsed && initialParsed.handle) || '')}" placeholder="${t('ch_handle_ph')}" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="ch-avatar-input">${t('ch_avatar_label')}</label>
+              <input type="url" id="ch-avatar-input" class="input" value="${escapeHtml((existing && existing.avatarUrl) || '')}" placeholder="${t('ch_avatar_ph')}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ch-tags-input">${t('ch_tags_label')}</label>
+              <input type="text" id="ch-tags-input" class="input" value="${escapeHtml(existing ? (existing.tags || []).join(', ') : '')}" placeholder="${t('ch_tags_ph')}" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ch-desc-input">${t('ch_desc_label')}</label>
+            <textarea id="ch-desc-input" class="textarea" style="min-height:60px;" placeholder="${t('ch_desc_ph')}">${escapeHtml((existing && existing.description) || '')}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="ch-notes-input">${t('ch_notes_label')}</label>
+            <textarea id="ch-notes-input" class="textarea" style="min-height:65px;" placeholder="${t('ch_notes_ph')}">${escapeHtml((existing && existing.notes) || '')}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">${t('categories')}</label>
+            ${pickerHtml}
+            <div class="flex-center mt-1" style="gap:6px;">
+              <input type="text" id="ch-quick-cat-input" class="input" style="height:30px; font-size:12px;" placeholder="${t('ch_quick_cat_ph')}" />
+              <button type="button" id="ch-quick-cat-add" class="btn btn-xs"><i class="fa-solid fa-plus"></i> ${t('ch_quick_cat_add')}</button>
+            </div>
+          </div>
+
+          <div class="flex-center" style="gap:16px;">
+            <label class="flex-center" style="cursor:pointer;"><input type="checkbox" id="ch-fav-check" ${existing && existing.favorite ? 'checked' : ''} /> ${t('ch_fav_check')}</label>
+            <label class="flex-center" style="cursor:pointer;"><input type="checkbox" id="ch-pin-check" ${existing && existing.pinned ? 'checked' : ''} /> ${t('ch_pin_check')}</label>
+          </div>
+        `,
+        footerButtons: [
+          { label: t('cancel'), className: 'btn', onClick: () => Nexus.app.closeModal() },
+          {
+            label: existing ? t('ch_save_btn') : t('ch_add_btn'),
+            className: 'btn btn-primary',
+            onClick: async () => {
+              const rawUrl = document.getElementById('ch-url-input').value.trim();
+              const parsed = parseChannelUrl(rawUrl);
+              if (!parsed) {
+                Nexus.app.toast(t('ch_invalid_url_toast'), 'warning');
+                return;
+              }
+              const nameInput = document.getElementById('ch-name-input').value.trim();
+              const handleInput = document.getElementById('ch-handle-input').value.trim();
+              const finalName = nameInput || parsed.suggestedName || parsed.handle;
+              if (!finalName) {
+                Nexus.app.toast(t('ch_name_required'), 'warning');
+                return;
+              }
+
+              const dup = await channels.findDuplicate(parsed, existing ? existing.id : null);
+
+              const doSave = async (targetExisting) => {
+                const body = document.getElementById('modal-body');
+                const saved = await Nexus.db.save('channels', {
+                  ...(targetExisting || {}),
+                  name: finalName,
+                  title: finalName,
+                  handle: handleInput || parsed.handle,
+                  url: parsed.url,
+                  channelKey: parsed.channelKey,
+                  avatarUrl: document.getElementById('ch-avatar-input').value.trim(),
+                  description: document.getElementById('ch-desc-input').value.trim(),
+                  notes: document.getElementById('ch-notes-input').value.trim(),
+                  categories: Nexus.categories.readPickerValues(body),
+                  tags: Nexus.utils.parseTagsInput(document.getElementById('ch-tags-input').value),
+                  favorite: document.getElementById('ch-fav-check').checked,
+                  pinned: document.getElementById('ch-pin-check').checked,
+                  trashed: false
+                });
+
+                await Nexus.db.logActivity('channels', targetExisting ? 'updated' : 'created', saved.name, saved.id);
+                Nexus.app.closeModal();
+                await Nexus.app.refreshBadges();
+                Nexus.app.toast(targetExisting ? t('ch_updated_toast') : t('ch_added_toast'), 'success');
+                const view = Nexus.app.getCurrentView();
+                if (view === 'channels') {
+                  await channels.renderView(document.getElementById('view-container'));
+                } else if (view === 'categories') {
+                  await Nexus.categories.renderView(document.getElementById('view-container'));
+                } else if (view === 'dashboard') {
+                  await Nexus.app.renderDashboard(document.getElementById('view-container'));
+                }
+              };
+
+              if (dup && !existing) {
+                Nexus.app.confirm(
+                  t('ch_dup_confirm', { name: dup.name }),
+                  () => doSave(dup)
+                );
+                return;
+              }
+              await doSave(existing);
+            }
+          }
+        ]
+      });
+
+      const body = document.getElementById('modal-body');
+      Nexus.categories.bindPicker(body);
+
+      // Quick-create category inline
+      const quickCatInput = document.getElementById('ch-quick-cat-input');
+      const quickCatBtn = document.getElementById('ch-quick-cat-add');
+      const catPicker = body.querySelector('[data-cat-picker]');
+      if (quickCatInput && quickCatBtn && catPicker) {
+        const createQuickCat = async () => {
+          const name = quickCatInput.value.trim();
+          if (!name) return;
+          const cat = await Nexus.categories.ensureCategoryByName(name);
+          if (!cat) return;
+          let existingChip = Array.from(catPicker.querySelectorAll('[data-cat-id]')).find(
+            (el) => el.dataset.catId === cat.id
+          );
+          if (!existingChip) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'cat-pick-chip selected';
+            chip.dataset.catId = cat.id;
+            chip.innerHTML = `<span style="width:8px;height:8px;border-radius:50%;background:${cat.color};"></span> ${escapeHtml(cat.name)}`;
+            chip.addEventListener('click', () => chip.classList.toggle('selected'));
+            catPicker.appendChild(chip);
+          } else {
+            existingChip.classList.add('selected');
+          }
+          quickCatInput.value = '';
+          quickCatInput.focus();
+          await Nexus.app.refreshBadges();
+        };
+        quickCatBtn.addEventListener('click', createQuickCat);
+        quickCatInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            createQuickCat();
+          }
+        });
+      }
+
+      // Live channel URL / @handle detection
+      const urlInput = document.getElementById('ch-url-input');
+      const statusEl = document.getElementById('ch-url-status');
+      const dupWarn = document.getElementById('ch-dup-warning');
+      const nameInput = document.getElementById('ch-name-input');
+      const handleInput = document.getElementById('ch-handle-input');
+
+      urlInput.addEventListener('input', async () => {
+        const parsed = parseChannelUrl(urlInput.value);
+        if (parsed) {
+          statusEl.innerHTML = t('ch_handle_detected', { handle: `<code>${escapeHtml(parsed.handle)}</code>` });
+          if (!existing) {
+            if (!handleInput.value.trim()) handleInput.value = parsed.handle;
+            if (!nameInput.value.trim() && parsed.suggestedName) nameInput.value = parsed.suggestedName;
+            const dup = await channels.findDuplicate(parsed);
+            if (dup) {
+              dupWarn.style.display = 'block';
+              dupWarn.textContent = t('ch_dup_detected', { name: dup.name });
+            } else {
+              dupWarn.style.display = 'none';
+            }
+          }
+        } else {
+          statusEl.textContent = urlInput.value.trim() ? t('ch_url_invalid_hint') : t('ch_url_hint');
+          dupWarn.style.display = 'none';
+        }
+      });
+    },
+
+    async openChannelDetailModal(id) {
+      const ch = await Nexus.db.getById('channels', id);
+      if (!ch || ch.trashed) {
+        Nexus.app.toast(t('ch_not_found'), 'error');
+        return;
+      }
+      const catMap = await Nexus.categories.getMap();
+      const { escapeHtml, formatDateTime } = Nexus.utils;
+      const avatarColor =
+        (Array.isArray(ch.categories) && ch.categories[0] && catMap.get(ch.categories[0])?.color) ||
+        colorForName(ch.name);
+
+      Nexus.app.openModal({
+        title: ch.name,
+        bodyHtml: `
+          <div class="flex-center mb-3" style="gap:14px;">
+            ${channels._renderAvatarHtml(ch, avatarColor, 56)}
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:17px; font-weight:700;">${escapeHtml(ch.name)}</div>
+              ${ch.handle ? `<div class="text-sm text-muted">${escapeHtml(ch.handle)}</div>` : ''}
+              <div class="text-xs text-faint truncate" style="margin-top:2px;">${escapeHtml(ch.url)}</div>
+            </div>
+          </div>
+
+          ${
+            (ch.categories && ch.categories.length) || (ch.tags && ch.tags.length)
+              ? `<div class="flex-center flex-wrap mb-3" style="gap:6px;">
+                  ${Nexus.categories.renderBadges(ch.categories, catMap)}
+                  ${(ch.tags || []).map((tg) => `<span class="tag-chip">#${escapeHtml(tg)}</span>`).join('')}
+                </div>`
+              : ''
+          }
+
+          ${ch.description ? `<div class="card mb-2"><div class="form-label">${t('description')}</div><div class="text-sm" style="white-space:pre-wrap;">${escapeHtml(ch.description)}</div></div>` : ''}
+          ${ch.notes ? `<div class="card mb-2"><div class="form-label">${t('ch_notes_label')}</div><div class="text-sm" style="white-space:pre-wrap;">${escapeHtml(ch.notes)}</div></div>` : ''}
+
+          <div class="text-xs text-muted">${t('common_added_at', { time: escapeHtml(formatDateTime(ch.createdAt)) })}</div>
+        `,
+        footerButtons: [
+          {
+            label: t('edit'),
+            className: 'btn',
+            onClick: () => channels.openChannelModal(ch)
+          },
+          {
+            label: t('ch_copy_link'),
+            className: 'btn',
+            onClick: async () => {
+              if (await Nexus.utils.copyText(ch.url)) {
+                Nexus.app.toast(t('ch_copied_toast'), 'success');
+              }
+            }
+          },
+          {
+            label: t('ch_open_youtube'),
+            className: 'btn btn-primary',
+            onClick: () => {
+              window.open(ch.url, '_blank', 'noopener,noreferrer');
+            }
+          }
+        ]
+      });
+    },
+
+    _renderAvatarHtml(ch, fallbackColor, size = 44) {
+      const { escapeHtml } = Nexus.utils;
+      const initials = initialsForName(ch.name);
+      const avatarSrc = (ch.avatarUrl && String(ch.avatarUrl).trim()) || autoAvatarUrl(ch);
+      if (avatarSrc) {
+        return `
+          <div class="channel-avatar" style="width:${size}px;height:${size}px;background:${fallbackColor}22;color:${fallbackColor};">
+            <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(ch.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
+            <span class="channel-avatar-fallback" style="display:none;">${escapeHtml(initials)}</span>
+            <span class="channel-yt-dot" aria-hidden="true"><i class="fa-brands fa-youtube"></i></span>
+          </div>
+        `;
+      }
+      return `
+        <div class="channel-avatar" style="width:${size}px;height:${size}px;background:${fallbackColor}22;color:${fallbackColor};">
+          <span class="channel-avatar-fallback">${escapeHtml(initials)}</span>
+          <span class="channel-yt-dot" aria-hidden="true"><i class="fa-brands fa-youtube"></i></span>
+        </div>
+      `;
+    },
+
+    _renderChannelCardHtml(ch, catMap, videoCountByChannel) {
+      const { escapeHtml } = Nexus.utils;
+      const firstCat = Array.isArray(ch.categories) && ch.categories[0] ? catMap.get(ch.categories[0]) : null;
+      const avatarColor = (firstCat && firstCat.color) || colorForName(ch.name);
+      const savedVidsCount = videoCountByChannel.get((ch.name || '').trim().toLowerCase()) || 0;
+
+      return `
+        <div class="card card-interactive bookmark-card channel-card ${selectMode && selectedIds.has(ch.id) ? 'is-selected' : ''}" data-ch-card="${escapeHtml(ch.id)}">
+          ${
+            selectMode
+              ? `<label class="select-check-badge" data-ch-check-wrap="${escapeHtml(ch.id)}"><input type="checkbox" data-ch-check="${escapeHtml(ch.id)}" ${selectedIds.has(ch.id) ? 'checked' : ''} /></label>`
+              : ''
+          }
+          <div class="flex-between" style="align-items:flex-start; gap:10px;">
+            <div class="flex-center" style="min-width:0; flex:1; gap:12px; cursor:pointer;" data-ch-detail="${escapeHtml(ch.id)}">
+              ${channels._renderAvatarHtml(ch, avatarColor, 46)}
+              <div style="min-width:0; flex:1;">
+                <div class="bookmark-title truncate" title="${escapeHtml(ch.name)}">${escapeHtml(ch.name)}</div>
+                <div class="text-xs text-muted truncate">${escapeHtml(ch.handle || Nexus.utils.extractDomain(ch.url) || 'youtube.com')}</div>
+              </div>
+            </div>
+            <div class="flex-center" style="gap:4px; flex-shrink:0;">
+              <button class="icon-btn btn-xs ${ch.pinned ? 'active' : ''}" data-ch-pin="${escapeHtml(ch.id)}" title="${t('ch_pin_title')}" style="width:26px;height:26px;"><i class="fa-solid fa-thumbtack"></i></button>
+              <button class="icon-btn btn-xs ${ch.favorite ? 'active' : ''}" data-ch-fav="${escapeHtml(ch.id)}" title="${t('ch_fav_title')}" style="width:26px;height:26px;"><i class="fa-${ch.favorite ? 'solid' : 'regular'} fa-star"></i></button>
+            </div>
+          </div>
+
+          ${ch.description ? `<div class="bookmark-desc">${escapeHtml(ch.description)}</div>` : ''}
+          ${ch.notes && !ch.description ? `<div class="bookmark-desc"><i class="fa-regular fa-note-sticky text-muted"></i> ${escapeHtml(ch.notes)}</div>` : ''}
+
+          <div class="flex-center flex-wrap" style="gap:5px;">
+            ${Nexus.categories.renderBadges(ch.categories, catMap)}
+            ${savedVidsCount > 0 ? `<span class="badge" title="${t('ch_saved_videos_tip')}"><i class="fa-solid fa-video"></i> ${savedVidsCount}</span>` : ''}
+            ${(ch.tags || []).slice(0, 3).map((tg) => `<span class="tag-chip">#${escapeHtml(tg)}</span>`).join('')}
+          </div>
+
+          <div class="card-footer-actions">
+            <a class="btn btn-primary btn-xs" href="${escapeHtml(ch.url)}" target="_blank" rel="noopener noreferrer" data-ch-open-ext="${escapeHtml(ch.id)}">
+              <i class="fa-brands fa-youtube"></i> ${t('ch_open_channel')}
+            </a>
+            <div class="flex-center" style="gap:4px;">
+              <button class="icon-btn btn-xs" data-ch-copy="${escapeHtml(ch.id)}" title="${t('ch_copy_link')}" style="width:28px;height:28px;"><i class="fa-regular fa-copy"></i></button>
+              <button class="icon-btn btn-xs" data-ch-edit="${escapeHtml(ch.id)}" title="${t('edit')}" style="width:28px;height:28px;"><i class="fa-solid fa-pen"></i></button>
+              <button class="icon-btn btn-xs" data-ch-del="${escapeHtml(ch.id)}" title="${t('delete')}" style="width:28px;height:28px; color:var(--danger);"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        </div>
+      `;
+    },
+
+    async renderView(container, opts = {}) {
+      if (opts && opts.categoryId) {
+        filterCategory = opts.categoryId;
+      }
+
+      const [allChannels, catList, catMap, allVideos] = await Promise.all([
+        channels.getAll(),
+        Nexus.categories.getAll(),
+        Nexus.categories.getMap(),
+        Nexus.db.getAll('videos')
+      ]);
+
+      if (filterCategory !== 'all' && filterCategory !== 'uncategorized' && !catMap.has(filterCategory)) {
+        filterCategory = 'all';
+      }
+
+      const videoCountByChannel = new Map();
+      for (const v of allVideos) {
+        const key = String(v.channelName || '').trim().toLowerCase();
+        if (key) videoCountByChannel.set(key, (videoCountByChannel.get(key) || 0) + 1);
+      }
+
+      // Compute per-category counts from active channels (respecting quick filter + search)
+      const matchesBase = (ch) => {
+        if (channelFilter === 'pinned' && !ch.pinned) return false;
+        if (channelFilter === 'favorites' && !ch.favorite) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          const hay = `${ch.name || ''} ${ch.handle || ''} ${ch.url || ''} ${ch.description || ''} ${ch.notes || ''} ${(ch.tags || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      };
+
+      const baseMatching = allChannels.filter(matchesBase);
+      const uncategorizedChannels = baseMatching.filter(
+        (ch) => !Array.isArray(ch.categories) || ch.categories.every((cid) => !catMap.has(cid))
+      );
+
+      const categoryStats = catList
+        .map((cat) => ({
+          cat,
+          count: baseMatching.filter((ch) => Array.isArray(ch.categories) && ch.categories.includes(cat.id)).length
+        }))
+        .filter((entry) => entry.count > 0 || filterCategory === entry.cat.id);
+
+      const filtered = baseMatching.filter((ch) => {
+        if (filterCategory === 'uncategorized') {
+          return !Array.isArray(ch.categories) || ch.categories.every((cid) => !catMap.has(cid));
+        }
+        if (filterCategory !== 'all') {
+          return Array.isArray(ch.categories) && ch.categories.includes(filterCategory);
+        }
+        return true;
+      });
+
+      const sortList = (list) =>
+        [...list].sort((a, b) => {
+          if (!!a.pinned !== !!b.pinned && sortBy !== 'name') return a.pinned ? -1 : 1;
+          if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
+          if (sortBy === 'category') return formatCategorySortKey(a, catMap).localeCompare(formatCategorySortKey(b, catMap));
+          return Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0);
+        });
+
+      const sortedFiltered = sortList(filtered);
+      const { escapeHtml } = Nexus.utils;
+
+      // Build grouped-by-category HTML or flat grid HTML
+      let contentHtml = '';
+      if (sortedFiltered.length === 0) {
+        contentHtml = `
+          <div class="empty-state">
+            <div class="empty-state-icon"><i class="fa-solid fa-tv"></i></div>
+            <h3>${t('ch_empty_title')}</h3>
+            <p>${t('ch_empty_desc')}</p>
+            <button class="btn btn-primary btn-sm" id="ch-empty-add"><i class="fa-solid fa-plus"></i> ${t('ch_add_btn')}</button>
+          </div>
+        `;
+      } else if (viewMode === 'categories' && filterCategory === 'all') {
+        const sections = [];
+
+        for (const cat of catList) {
+          const catItems = sortList(
+            sortedFiltered.filter((ch) => Array.isArray(ch.categories) && ch.categories.includes(cat.id))
+          );
+          if (!catItems.length) continue;
+          sections.push(`
+            <section class="channel-cat-section">
+              <div class="channel-cat-header">
+                <div class="flex-center" style="gap:10px;">
+                  <div class="channel-cat-icon" style="background:${cat.color}20; color:${cat.color};">
+                    <i class="fa-solid ${escapeHtml(cat.icon || 'fa-folder')}"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:15px;">${escapeHtml(cat.name)}</h3>
+                  </div>
+                  <span class="badge">${catItems.length}</span>
+                </div>
+                <button type="button" class="btn btn-xs" data-ch-add-cat="${escapeHtml(cat.id)}">
+                  <i class="fa-solid fa-plus"></i> ${t('ch_add_here')}
+                </button>
+              </div>
+              <div class="cards-grid ${selectMode ? 'is-select-mode' : ''}">
+                ${catItems.map((ch) => channels._renderChannelCardHtml(ch, catMap, videoCountByChannel)).join('')}
+              </div>
+            </section>
+          `);
+        }
+
+        const uncatItems = sortList(
+          sortedFiltered.filter(
+            (ch) => !Array.isArray(ch.categories) || ch.categories.every((cid) => !catMap.has(cid))
+          )
+        );
+        if (uncatItems.length) {
+          sections.push(`
+            <section class="channel-cat-section">
+              <div class="channel-cat-header">
+                <div class="flex-center" style="gap:10px;">
+                  <div class="channel-cat-icon" style="background:var(--bg-app); color:var(--text-muted);">
+                    <i class="fa-solid fa-inbox"></i>
+                  </div>
+                  <div>
+                    <h3 style="margin:0; font-size:15px;">${t('ch_uncategorized')}</h3>
+                  </div>
+                  <span class="badge">${uncatItems.length}</span>
+                </div>
+                <button type="button" class="btn btn-xs" data-ch-add-cat="">
+                  <i class="fa-solid fa-plus"></i> ${t('ch_add_here')}
+                </button>
+              </div>
+              <div class="cards-grid ${selectMode ? 'is-select-mode' : ''}">
+                ${uncatItems.map((ch) => channels._renderChannelCardHtml(ch, catMap, videoCountByChannel)).join('')}
+              </div>
+            </section>
+          `);
+        }
+
+        contentHtml = `<div class="channel-cat-sections">${sections.join('')}</div>`;
+      } else {
+        contentHtml = `
+          <div class="cards-grid ${selectMode ? 'is-select-mode' : ''}">
+            ${sortedFiltered.map((ch) => channels._renderChannelCardHtml(ch, catMap, videoCountByChannel)).join('')}
+          </div>
+        `;
+      }
+
+      const activeCategoryCount = catList.filter((cat) =>
+        allChannels.some((ch) => Array.isArray(ch.categories) && ch.categories.includes(cat.id))
+      ).length;
+
+      container.innerHTML = `
+        <div class="view-header">
+          <div class="view-header-title">
+            <h1><i class="fa-solid fa-tv text-muted" style="margin-inline-end:8px; color:#ef4444;"></i>${t('ch_title')}</h1>
+            <p>${t('ch_subtitle', { channels: allChannels.length, categories: activeCategoryCount })}</p>
+          </div>
+          <div class="toolbar-group">
+            <div class="pill-tabs" title="${t('ch_layout_title')}">
+              <button type="button" class="pill-tab ${viewMode === 'categories' ? 'active' : ''}" data-ch-view="categories">
+                <i class="fa-solid fa-layer-group"></i> ${t('ch_view_by_cat')}
+              </button>
+              <button type="button" class="pill-tab ${viewMode === 'grid' ? 'active' : ''}" data-ch-view="grid">
+                <i class="fa-solid fa-grip"></i> ${t('ch_view_grid')}
+              </button>
+            </div>
+            <button type="button" class="btn btn-sm" id="ch-new-cat-btn"><i class="fa-solid fa-folder-plus"></i> ${t('cat_new')}</button>
+            <button type="button" class="btn btn-primary btn-sm" id="ch-add-btn"><i class="fa-solid fa-plus"></i> ${t('ch_add_btn')}</button>
+          </div>
+        </div>
+
+        <div class="view-toolbar">
+          <div class="toolbar-group">
+            <div class="pill-tabs">
+              <button type="button" class="pill-tab ${channelFilter === 'all' ? 'active' : ''}" data-chf="all">${t('all')}</button>
+              <button type="button" class="pill-tab ${channelFilter === 'pinned' ? 'active' : ''}" data-chf="pinned">${t('pinned')}</button>
+              <button type="button" class="pill-tab ${channelFilter === 'favorites' ? 'active' : ''}" data-chf="favorites">${t('favorites')}</button>
+            </div>
+            <select id="ch-cat-filter" class="select" style="width:auto; padding:5px 10px;">
+              <option value="all">${t('all_categories')}</option>
+              ${catList.map((c) => `<option value="${escapeHtml(c.id)}" ${filterCategory === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+              <option value="uncategorized" ${filterCategory === 'uncategorized' ? 'selected' : ''}>${t('ch_uncategorized')}</option>
+            </select>
+          </div>
+
+          <div class="toolbar-group">
+            <div class="search-input-wrap" style="height:32px; width:220px;">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="ch-search-input" placeholder="${t('ch_search')}" value="${escapeHtml(searchQuery)}" />
+            </div>
+            <select id="ch-sort-select" class="select" style="width:auto; padding:5px 10px;">
+              <option value="createdAt" ${sortBy === 'createdAt' ? 'selected' : ''}>${t('ch_sort_recent')}</option>
+              <option value="name" ${sortBy === 'name' ? 'selected' : ''}>${t('ch_sort_name')}</option>
+              <option value="category" ${sortBy === 'category' ? 'selected' : ''}>${t('ch_sort_category')}</option>
+            </select>
+            <button type="button" id="ch-select-toggle" class="btn btn-xs ${selectMode ? 'btn-primary' : ''}">
+              <i class="fa-regular fa-square-check"></i> ${t('bulk_select')}
+            </button>
+          </div>
+        </div>
+
+        ${
+          allChannels.length > 0
+            ? `
+          <div class="channel-cat-chips mb-3">
+            <button type="button" class="cat-pick-chip ${filterCategory === 'all' ? 'selected' : ''}" data-ch-chip="all">
+              <i class="fa-solid fa-border-all" style="font-size:11px;"></i>
+              ${t('all_categories')}
+              <span class="ch-chip-count">${baseMatching.length}</span>
+            </button>
+            ${categoryStats
+              .map(
+                ({ cat, count }) => `
+              <button type="button" class="cat-pick-chip ${filterCategory === cat.id ? 'selected' : ''}" data-ch-chip="${escapeHtml(cat.id)}">
+                <span style="width:8px;height:8px;border-radius:50%;background:${cat.color};"></span>
+                ${escapeHtml(cat.name)}
+                <span class="ch-chip-count">${count}</span>
+              </button>
+            `
+              )
+              .join('')}
+            ${
+              uncategorizedChannels.length > 0 || filterCategory === 'uncategorized'
+                ? `
+              <button type="button" class="cat-pick-chip ${filterCategory === 'uncategorized' ? 'selected' : ''}" data-ch-chip="uncategorized">
+                <i class="fa-solid fa-inbox" style="font-size:11px; opacity:0.75;"></i>
+                ${t('ch_uncategorized')}
+                <span class="ch-chip-count">${uncategorizedChannels.length}</span>
+              </button>
+            `
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          selectMode
+            ? Nexus.app.renderBulkBarHtml({
+                selectedCount: sortedFiltered.filter((ch) => selectedIds.has(ch.id)).length,
+                totalCount: sortedFiltered.length,
+                prefix: 'ch'
+              })
+            : ''
+        }
+
+        ${contentHtml}
+      `;
+
+      // Bind header & toolbar
+      document.getElementById('ch-add-btn').addEventListener('click', () => {
+        const prefillCats =
+          filterCategory !== 'all' && filterCategory !== 'uncategorized' ? [filterCategory] : [];
+        channels.openChannelModal(null, { categories: prefillCats });
+      });
+
+      document.getElementById('ch-new-cat-btn').addEventListener('click', () => {
+        Nexus.categories.openCategoryModal(null, async (savedCat) => {
+          if (savedCat && savedCat.id) filterCategory = savedCat.id;
+          await channels.renderView(container);
+        });
+      });
+
+      const emptyAdd = document.getElementById('ch-empty-add');
+      if (emptyAdd) {
+        emptyAdd.addEventListener('click', () => {
+          const prefillCats =
+            filterCategory !== 'all' && filterCategory !== 'uncategorized' ? [filterCategory] : [];
+          channels.openChannelModal(null, { categories: prefillCats });
+        });
+      }
+
+      container.querySelectorAll('[data-ch-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          viewMode = btn.dataset.chView;
+          channels.renderView(container);
+        });
+      });
+
+      container.querySelectorAll('[data-chf]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          channelFilter = btn.dataset.chf;
+          channels.renderView(container);
+        });
+      });
+
+      container.querySelectorAll('[data-ch-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          filterCategory = chip.dataset.chChip;
+          channels.renderView(container);
+        });
+      });
+
+      container.querySelectorAll('[data-ch-add-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.chAddCat;
+          channels.openChannelModal(null, { categories: cid ? [cid] : [] });
+        });
+      });
+
+      document.getElementById('ch-cat-filter').addEventListener('change', (e) => {
+        filterCategory = e.target.value;
+        channels.renderView(container);
+      });
+
+      document.getElementById('ch-sort-select').addEventListener('change', (e) => {
+        sortBy = e.target.value;
+        channels.renderView(container);
+      });
+
+      document.getElementById('ch-search-input').addEventListener(
+        'input',
+        Nexus.utils.debounce(async (e) => {
+          searchQuery = e.target.value;
+          await channels.renderView(container);
+          const restored = document.getElementById('ch-search-input');
+          if (restored) {
+            restored.focus();
+            restored.setSelectionRange(searchQuery.length, searchQuery.length);
+          }
+        }, 180)
+      );
+
+      // Multi-select & bulk trash
+      const selectToggleBtn = document.getElementById('ch-select-toggle');
+      if (selectToggleBtn) {
+        selectToggleBtn.addEventListener('click', () => {
+          selectMode = !selectMode;
+          if (!selectMode) selectedIds.clear();
+          channels.renderView(container);
+        });
+      }
+
+      if (selectMode) {
+        Nexus.app.bindBulkBar({
+          prefix: 'ch',
+          visibleIds: sortedFiltered.map((c) => c.id),
+          selectedSet: selectedIds,
+          onChange: (keepMode) => {
+            if (keepMode === false) selectMode = false;
+            channels.renderView(container);
+          },
+          onDelete: async (ids) => {
+            selectedIds.clear();
+            selectMode = false;
+            await Nexus.app.bulkTrash('channels', ids, () => {
+              if (Nexus.app.getCurrentView() === 'channels') channels.renderView(container);
+            });
+          }
+        });
+
+        container.querySelectorAll('[data-ch-check-wrap]').forEach((wrap) => {
+          wrap.addEventListener('click', (e) => e.stopPropagation());
+        });
+
+        container.querySelectorAll('[data-ch-check]').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            const id = cb.dataset.chCheck;
+            if (cb.checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            channels.renderView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-ch-card]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('input[type="checkbox"], .select-check-badge')) return;
+            const id = card.dataset.chCard;
+            if (selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            channels.renderView(container);
+          });
+        });
+        return;
+      }
+
+      // Card actions
+      container.querySelectorAll('[data-ch-detail]').forEach((el) => {
+        el.addEventListener('click', () => channels.openChannelDetailModal(el.dataset.chDetail));
+      });
+
+      container.querySelectorAll('[data-ch-pin]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const item = allChannels.find((c) => c.id === btn.dataset.chPin);
+          if (!item) return;
+          await Nexus.db.save('channels', { ...item, pinned: !item.pinned });
+          channels.renderView(container);
+        });
+      });
+
+      container.querySelectorAll('[data-ch-fav]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const item = allChannels.find((c) => c.id === btn.dataset.chFav);
+          if (!item) return;
+          await Nexus.db.save('channels', { ...item, favorite: !item.favorite });
+          await Nexus.app.refreshBadges();
+          channels.renderView(container);
+        });
+      });
+
+      container.querySelectorAll('[data-ch-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const item = allChannels.find((c) => c.id === btn.dataset.chCopy);
+          if (item && (await Nexus.utils.copyText(item.url))) {
+            Nexus.app.toast(t('ch_copied_toast'), 'success');
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-ch-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = allChannels.find((c) => c.id === btn.dataset.chEdit);
+          if (item) channels.openChannelModal(item);
+        });
+      });
+
+      container.querySelectorAll('[data-ch-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.chDel;
+          await Nexus.db.trash('channels', id);
+          await Nexus.app.refreshBadges();
+          Nexus.app.toastWithUndo(t('ch_moved_trash_toast'), async () => {
+            await Nexus.db.restore('channels', id);
+            await Nexus.app.refreshBadges();
+            if (Nexus.app.getCurrentView() === 'channels') channels.renderView(container);
+          });
+          channels.renderView(container);
+        });
+      });
+    }
+  };
+
+  Nexus.channels = channels;
+})(window);
+
+</script>
   <script data-source="./js/search.js">
 /**
  * Nexus Global Search Module
@@ -10606,11 +11835,12 @@ ${uncategorized.map(renderLink).join('\n')}
 
     async executeAndRender(rawQuery) {
       const q = rawQuery.toLowerCase();
-      const [notes, bookmarks, videos, playlists, categories] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels, categories] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
         Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels'),
         Nexus.db.getAll('categories')
       ]);
 
@@ -10689,6 +11919,26 @@ ${uncategorized.map(renderLink).join('\n')}
             icon: 'fa-solid fa-list-ul',
             title: p.title,
             meta: t('pl_video_count_badge', { count: (p.videoIds || []).length })
+          }))
+        });
+      }
+
+      const matchedChannels = channels
+        .filter((ch) =>
+          `${ch.name || ''} ${ch.handle || ''} ${ch.url || ''} ${ch.description || ''} ${ch.notes || ''} ${(ch.tags || []).join(' ')}`
+            .toLowerCase()
+            .includes(q)
+        )
+        .slice(0, 6);
+      if (matchedChannels.length) {
+        groups.push({
+          label: t('nav_channels'),
+          items: matchedChannels.map((ch) => ({
+            type: 'channel',
+            id: ch.id,
+            icon: 'fa-solid fa-tv',
+            title: ch.name,
+            meta: ch.handle || ch.url
           }))
         });
       }
@@ -10852,7 +12102,8 @@ ${uncategorized.map(renderLink).join('\n')}
           {
             exportedAt: data.exportedAt,
             videos: data.collections.videos,
-            playlists: data.collections.playlists
+            playlists: data.collections.playlists,
+            channels: data.collections.channels || []
           },
           null,
           2
@@ -10860,7 +12111,7 @@ ${uncategorized.map(renderLink).join('\n')}
       );
       zip.file(
         'README.txt',
-        `${t('ie_readme_title')}: ${data.exportedAt}\nNotes: ${data.collections.notes.length}\nBookmarks: ${data.collections.bookmarks.length}\nVideos: ${data.collections.videos.length}\nPlaylists: ${data.collections.playlists.length}\n`
+        `${t('ie_readme_title')}: ${data.exportedAt}\nNotes: ${data.collections.notes.length}\nBookmarks: ${data.collections.bookmarks.length}\nVideos: ${data.collections.videos.length}\nPlaylists: ${data.collections.playlists.length}\nChannels: ${(data.collections.channels || []).length}\n`
       );
 
       const blob = await zip.generateAsync({ type: 'blob' });
@@ -10871,16 +12122,18 @@ ${uncategorized.map(renderLink).join('\n')}
     },
 
     async exportYouTubeJson() {
-      const [videos, playlists] = await Promise.all([
+      const [videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('videos', { includeTrashed: true }),
-        Nexus.db.getAll('playlists', { includeTrashed: true })
+        Nexus.db.getAll('playlists', { includeTrashed: true }),
+        Nexus.db.getAll('channels', { includeTrashed: true })
       ]);
       const payload = JSON.stringify(
         {
           app: 'nolestYouTube',
           exportedAt: Nexus.utils.nowISO(),
           videos,
-          playlists
+          playlists,
+          channels
         },
         null,
         2
@@ -10915,6 +12168,7 @@ ${uncategorized.map(renderLink).join('\n')}
       const bCount = (cols.bookmarks || []).length;
       const vCount = (cols.videos || []).length;
       const pCount = (cols.playlists || []).length;
+      const chCount = (cols.channels || []).length;
       const cCount = (cols.categories || []).length;
 
       Nexus.app.openModal({
@@ -10926,6 +12180,7 @@ ${uncategorized.map(renderLink).join('\n')}
             <div class="list-row" style="cursor:default;"><span>${t('nav_bookmarks')}</span><strong>${bCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('dash_kpi_videos')}</span><strong>${vCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('dash_kpi_playlists')}</span><strong>${pCount}</strong></div>
+            <div class="list-row" style="cursor:default;"><span>${t('nav_channels')}</span><strong>${chCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('categories')}</span><strong>${cCount}</strong></div>
           </div>
           <div class="form-group">
@@ -10962,6 +12217,7 @@ ${uncategorized.map(renderLink).join('\n')}
                 'bookmarks',
                 'videos',
                 'playlists',
+                'channels',
                 'tags',
                 'settings'
               ];
@@ -11157,15 +12413,17 @@ ${uncategorized.map(renderLink).join('\n')}
       const existingIdSet = new Set(existingVideos.map((v) => v.videoId));
       let candidates = [];
       let playlistsToImport = [];
+      let channelsToImport = [];
 
       // Try JSON first
       try {
         const parsed = JSON.parse(text);
         if (Array.isArray(parsed)) {
           candidates = parsed;
-        } else if (parsed && Array.isArray(parsed.videos)) {
-          candidates = parsed.videos;
+        } else if (parsed && (Array.isArray(parsed.videos) || Array.isArray(parsed.channels))) {
+          candidates = Array.isArray(parsed.videos) ? parsed.videos : [];
           if (Array.isArray(parsed.playlists)) playlistsToImport = parsed.playlists;
+          if (Array.isArray(parsed.channels)) channelsToImport = parsed.channels;
         }
       } catch {
         // Parse line-by-line YouTube URLs
@@ -11182,7 +12440,7 @@ ${uncategorized.map(renderLink).join('\n')}
         }
       }
 
-      if (!candidates.length && !playlistsToImport.length) {
+      if (!candidates.length && !playlistsToImport.length && !channelsToImport.length) {
         Nexus.app.toast(t('ie_no_yt'), 'warning');
         return;
       }
@@ -11211,6 +12469,28 @@ ${uncategorized.map(renderLink).join('\n')}
       for (const pl of playlistsToImport) {
         if (pl && pl.title) {
           await Nexus.db.save('playlists', { ...pl, trashed: false });
+        }
+      }
+
+      if (Nexus.channels) {
+        for (const ch of channelsToImport) {
+          if (!ch || !ch.url) continue;
+          const parsedCh = Nexus.channels.parseChannelUrl(ch.url);
+          const dup = await Nexus.channels.findDuplicate(parsedCh || { url: ch.url, channelKey: ch.channelKey });
+          if (dup) {
+            skipped++;
+            continue;
+          }
+          await Nexus.db.save('channels', {
+            ...ch,
+            name: ch.name || ch.title || (parsedCh && parsedCh.suggestedName) || ch.url,
+            title: ch.name || ch.title || (parsedCh && parsedCh.suggestedName) || ch.url,
+            url: (parsedCh && parsedCh.url) || ch.url,
+            handle: ch.handle || (parsedCh && parsedCh.handle) || '',
+            channelKey: ch.channelKey || (parsedCh && parsedCh.channelKey) || '',
+            trashed: false
+          });
+          added++;
         }
       }
 
@@ -11505,6 +12785,7 @@ ${uncategorized.map(renderLink).join('\n')}
     notes: { titleKey: 'notes_title', icon: 'fa-solid fa-file-lines' },
     bookmarks: { titleKey: 'bm_title', icon: 'fa-solid fa-bookmark' },
     youtube: { titleKey: 'yt_title', icon: 'fa-brands fa-youtube' },
+    channels: { titleKey: 'nav_channels', icon: 'fa-solid fa-tv' },
     categories: { titleKey: 'nav_categories', icon: 'fa-solid fa-layer-group' },
     favorites: { titleKey: 'nav_favorites', icon: 'fa-solid fa-star' },
     recent: { titleKey: 'nav_recent', icon: 'fa-solid fa-clock-rotate-left' },
@@ -11684,6 +12965,7 @@ ${uncategorized.map(renderLink).join('\n')}
             n: 'notes',
             b: 'bookmarks',
             y: 'youtube',
+            h: 'channels',
             c: 'categories',
             f: 'favorites',
             r: 'recent',
@@ -11739,6 +13021,9 @@ ${uncategorized.map(renderLink).join('\n')}
         case 'youtube':
           await Nexus.youtube.renderView(container);
           break;
+        case 'channels':
+          await Nexus.channels.renderView(container, opts);
+          break;
         case 'categories':
           await Nexus.categories.renderView(container, opts.categoryId || null);
           break;
@@ -11769,17 +13054,20 @@ ${uncategorized.map(renderLink).join('\n')}
         await Nexus.youtube.openPlayerModal(id);
       } else if (type === 'playlist') {
         Nexus.playlists.openPlaylistDetail(id);
+      } else if (type === 'channel') {
+        await Nexus.channels.openChannelDetailModal(id);
       } else if (type === 'category') {
         await app.navigate('categories', { categoryId: id });
       }
     },
 
     async refreshBadges() {
-      const [notes, bookmarks, videos, playlists, categories, allTrash] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels, categories, allTrash] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
         Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels'),
         Nexus.db.getAll('categories'),
         app._getTrashedItems()
       ]);
@@ -11788,7 +13076,8 @@ ${uncategorized.map(renderLink).join('\n')}
         notes.filter((x) => x.favorite).length +
         bookmarks.filter((x) => x.favorite).length +
         videos.filter((x) => x.favorite).length +
-        playlists.filter((x) => x.favorite).length;
+        playlists.filter((x) => x.favorite).length +
+        channels.filter((x) => x.favorite).length;
 
       const setTxt = (id, val) => {
         const el = document.getElementById(id);
@@ -11798,6 +13087,7 @@ ${uncategorized.map(renderLink).join('\n')}
       setTxt('nav-count-notes', notes.length);
       setTxt('nav-count-bookmarks', bookmarks.length);
       setTxt('nav-count-videos', videos.length);
+      setTxt('nav-count-channels', channels.length);
       setTxt('nav-count-categories', categories.length);
       setTxt('nav-count-favorites', favCount);
       setTxt('nav-count-trash', allTrash.length);
@@ -11808,7 +13098,8 @@ ${uncategorized.map(renderLink).join('\n')}
         { name: 'notes', typeLabelKey: 'note', icon: 'fa-solid fa-file-lines' },
         { name: 'bookmarks', typeLabelKey: 'bookmark', icon: 'fa-solid fa-bookmark' },
         { name: 'videos', typeLabelKey: 'video', icon: 'fa-brands fa-youtube' },
-        { name: 'playlists', typeLabelKey: 'playlist', icon: 'fa-solid fa-list-ul' }
+        { name: 'playlists', typeLabelKey: 'playlist', icon: 'fa-solid fa-list-ul' },
+        { name: 'channels', typeLabelKey: 'channel', icon: 'fa-solid fa-tv' }
       ];
       const out = [];
       for (const c of cols) {
@@ -11827,12 +13118,13 @@ ${uncategorized.map(renderLink).join('\n')}
     // Dashboard View
     // =======================================================================
     async renderDashboard(container) {
-      const [notes, bookmarks, videos, playlists, categories, activity, lastBackup] =
+      const [notes, bookmarks, videos, playlists, channels, categories, activity, lastBackup] =
         await Promise.all([
           Nexus.db.getAll('notes'),
           Nexus.db.getAll('bookmarks'),
           Nexus.db.getAll('videos'),
           Nexus.db.getAll('playlists'),
+          Nexus.db.getAll('channels'),
           Nexus.db.getAll('categories'),
           Nexus.db.getAll('activity', { includeTrashed: true }),
           Nexus.db.getMeta('lastBackupAt')
@@ -11844,13 +13136,15 @@ ${uncategorized.map(renderLink).join('\n')}
         notes.filter((n) => n.favorite).length +
         bookmarks.filter((b) => b.favorite).length +
         videos.filter((v) => v.favorite).length +
-        playlists.filter((p) => p.favorite).length;
+        playlists.filter((p) => p.favorite).length +
+        channels.filter((c) => c.favorite).length;
 
       const pinnedItems = [
         ...notes.filter((n) => n.pinned).map((n) => ({ type: 'note', icon: 'fa-solid fa-file-lines', item: n })),
         ...bookmarks.filter((b) => b.pinned).map((b) => ({ type: 'bookmark', icon: 'fa-solid fa-bookmark', item: b })),
         ...videos.filter((v) => v.pinned).map((v) => ({ type: 'video', icon: 'fa-brands fa-youtube', item: v })),
-        ...playlists.filter((p) => p.pinned).map((p) => ({ type: 'playlist', icon: 'fa-solid fa-list-ul', item: p }))
+        ...playlists.filter((p) => p.pinned).map((p) => ({ type: 'playlist', icon: 'fa-solid fa-list-ul', item: p })),
+        ...channels.filter((c) => c.pinned).map((c) => ({ type: 'channel', icon: 'fa-solid fa-tv', item: c }))
       ].slice(0, 8);
 
       const recentNotes = [...notes]
@@ -11861,7 +13155,8 @@ ${uncategorized.map(renderLink).join('\n')}
         ...notes.map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ]
         .sort((a, b) => Date.parse(b.item.createdAt || 0) - Date.parse(a.item.createdAt || 0))
         .slice(0, 6);
@@ -11871,7 +13166,7 @@ ${uncategorized.map(renderLink).join('\n')}
         .slice(0, 8);
 
       // Local Analytics calculations
-      const totalItems = Math.max(1, notes.length + bookmarks.length + videos.length + playlists.length);
+      const totalItems = Math.max(1, notes.length + bookmarks.length + videos.length + playlists.length + channels.length);
       const totalWords = notes.reduce((acc, n) => acc + Nexus.notes.computeStats(n.content).words, 0);
       const watchedCount = videos.filter((v) => v.watched).length;
 
@@ -11927,6 +13222,10 @@ ${uncategorized.map(renderLink).join('\n')}
             <div class="kpi-icon" style="background:rgba(16,185,129,0.14); color:#10b981;"><i class="fa-solid fa-list-ul"></i></div>
             <div><div class="kpi-value">${playlists.length}</div><div class="kpi-label">${tr('dash_kpi_playlists')}</div></div>
           </div>
+          <div class="card card-interactive kpi-card" data-nav="channels">
+            <div class="kpi-icon" style="background:rgba(236,72,153,0.14); color:#ec4899;"><i class="fa-solid fa-tv"></i></div>
+            <div><div class="kpi-value">${channels.length}</div><div class="kpi-label">${tr('dash_kpi_channels')}</div></div>
+          </div>
           <div class="card card-interactive kpi-card" data-nav="favorites">
             <div class="kpi-icon" style="background:rgba(245,158,11,0.14); color:#f59e0b;"><i class="fa-solid fa-star"></i></div>
             <div><div class="kpi-value">${favoritesCount}</div><div class="kpi-label">${tr('dash_kpi_favorites')}</div></div>
@@ -11946,6 +13245,10 @@ ${uncategorized.map(renderLink).join('\n')}
           <button class="quick-action-btn" id="qa-new-video">
             <i class="fa-brands fa-youtube"></i>
             <div><div style="font-weight:600; font-size:13.5px;">${tr('qa_new_video')}</div><div class="text-xs text-muted">${tr('qa_new_video_sub')}</div></div>
+          </button>
+          <button class="quick-action-btn" id="qa-new-channel">
+            <i class="fa-solid fa-tv"></i>
+            <div><div style="font-weight:600; font-size:13.5px;">${tr('qa_new_channel')}</div><div class="text-xs text-muted">${tr('qa_new_channel_sub')}</div></div>
           </button>
           <button class="quick-action-btn" id="qa-new-playlist">
             <i class="fa-solid fa-folder-plus"></i>
@@ -11970,7 +13273,7 @@ ${uncategorized.map(renderLink).join('\n')}
                         .map(
                           (p) => `
                         <div class="list-row" data-open-type="${p.type}" data-open-id="${escapeHtml(p.item.id)}">
-                          <span class="flex-center truncate"><i class="${p.icon} text-muted"></i> <strong class="truncate">${escapeHtml(p.item.title || p.item.url)}</strong></span>
+                          <span class="flex-center truncate"><i class="${p.icon} text-muted"></i> <strong class="truncate">${escapeHtml(p.item.name || p.item.title || p.item.url)}</strong></span>
                           <span class="badge">${tr(p.type)}</span>
                         </div>
                       `
@@ -12021,7 +13324,7 @@ ${uncategorized.map(renderLink).join('\n')}
                         .map(
                           (r) => `
                         <div class="list-row" data-open-type="${r.type}" data-open-id="${escapeHtml(r.item.id)}">
-                          <span class="flex-center truncate"><i class="${r.icon} text-muted"></i> <span class="truncate">${escapeHtml(r.item.title || r.item.url)}</span></span>
+                          <span class="flex-center truncate"><i class="${r.icon} text-muted"></i> <span class="truncate">${escapeHtml(r.item.name || r.item.title || r.item.url)}</span></span>
                           <span class="text-xs text-muted">${escapeHtml(formatRelative(r.item.createdAt))}</span>
                         </div>
                       `
@@ -12056,6 +13359,10 @@ ${uncategorized.map(renderLink).join('\n')}
                 <div class="bar-row">
                   <div class="bar-meta"><span>${tr('dash_kpi_playlists')}</span><strong>${playlists.length} (${Math.round((playlists.length / totalItems) * 100)}%)</strong></div>
                   <div class="bar-track"><div class="bar-fill" style="width:${(playlists.length / totalItems) * 100}%; background:#10b981;"></div></div>
+                </div>
+                <div class="bar-row">
+                  <div class="bar-meta"><span>${tr('dash_kpi_channels')}</span><strong>${channels.length} (${Math.round((channels.length / totalItems) * 100)}%)</strong></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${(channels.length / totalItems) * 100}%; background:#ec4899;"></div></div>
                 </div>
               </div>
               <div class="list-stack mt-3">
@@ -12119,6 +13426,7 @@ ${uncategorized.map(renderLink).join('\n')}
       });
       document.getElementById('qa-new-bookmark').addEventListener('click', () => Nexus.bookmarks.openBookmarkModal());
       document.getElementById('qa-new-video').addEventListener('click', () => Nexus.youtube.openVideoModal());
+      document.getElementById('qa-new-channel').addEventListener('click', () => Nexus.channels.openChannelModal());
       document.getElementById('qa-new-playlist').addEventListener('click', () => Nexus.playlists.openPlaylistModal());
 
       container.querySelectorAll('[data-nav]').forEach((el) => {
@@ -12138,18 +13446,20 @@ ${uncategorized.map(renderLink).join('\n')}
     // Favorites View
     // =======================================================================
     async renderFavoritesView(container) {
-      const [notes, bookmarks, videos, playlists] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const items = [
         ...notes.filter((x) => x.favorite).map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.filter((x) => x.favorite).map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.filter((x) => x.favorite).map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.filter((x) => x.favorite).map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.filter((x) => x.favorite).map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.filter((x) => x.favorite).map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ].sort((a, b) => Date.parse(b.item.updatedAt || 0) - Date.parse(a.item.updatedAt || 0));
 
       const filtered = favFilterType === 'all' ? items : items.filter((i) => i.type === favFilterType);
@@ -12167,6 +13477,7 @@ ${uncategorized.map(renderLink).join('\n')}
             <button class="pill-tab ${favFilterType === 'bookmark' ? 'active' : ''}" data-ft="bookmark">${tr('nav_bookmarks')}</button>
             <button class="pill-tab ${favFilterType === 'video' ? 'active' : ''}" data-ft="video">${tr('dash_kpi_videos')}</button>
             <button class="pill-tab ${favFilterType === 'playlist' ? 'active' : ''}" data-ft="playlist">${tr('dash_kpi_playlists')}</button>
+            <button class="pill-tab ${favFilterType === 'channel' ? 'active' : ''}" data-ft="channel">${tr('dash_kpi_channels')}</button>
           </div>
         </div>
 
@@ -12188,7 +13499,7 @@ ${uncategorized.map(renderLink).join('\n')}
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${entry.icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.title || entry.item.url)}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.name || entry.item.title || entry.item.url)}</div>
                     <div class="text-xs text-muted">${tr(entry.type)} • ${tr('common_updated_at', { time: escapeHtml(formatRelative(entry.item.updatedAt)) })}</div>
                   </div>
                 </div>
@@ -12221,7 +13532,7 @@ ${uncategorized.map(renderLink).join('\n')}
       container.querySelectorAll('[data-unfav-id]').forEach((btn) => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
-          const colMap = { note: 'notes', bookmark: 'bookmarks', video: 'videos', playlist: 'playlists' };
+          const colMap = { note: 'notes', bookmark: 'bookmarks', video: 'videos', playlist: 'playlists', channel: 'channels' };
           const col = colMap[btn.dataset.unfavCol];
           const rec = await Nexus.db.getById(col, btn.dataset.unfavId);
           if (rec) {
@@ -12237,18 +13548,20 @@ ${uncategorized.map(renderLink).join('\n')}
     // Recently Added View
     // =======================================================================
     async renderRecentView(container) {
-      const [notes, bookmarks, videos, playlists] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const all = [
         ...notes.map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ].sort((a, b) => Date.parse(b.item.createdAt || 0) - Date.parse(a.item.createdAt || 0));
 
       const filtered = recentFilterType === 'all' ? all : all.filter((i) => i.type === recentFilterType);
@@ -12266,6 +13579,7 @@ ${uncategorized.map(renderLink).join('\n')}
             <button class="pill-tab ${recentFilterType === 'bookmark' ? 'active' : ''}" data-rt="bookmark">${tr('nav_bookmarks')}</button>
             <button class="pill-tab ${recentFilterType === 'video' ? 'active' : ''}" data-rt="video">${tr('dash_kpi_videos')}</button>
             <button class="pill-tab ${recentFilterType === 'playlist' ? 'active' : ''}" data-rt="playlist">${tr('dash_kpi_playlists')}</button>
+            <button class="pill-tab ${recentFilterType === 'channel' ? 'active' : ''}" data-rt="channel">${tr('dash_kpi_channels')}</button>
           </div>
         </div>
 
@@ -12282,7 +13596,7 @@ ${uncategorized.map(renderLink).join('\n')}
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${entry.icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.title || entry.item.url)}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.name || entry.item.title || entry.item.url)}</div>
                     <div class="text-xs text-muted">${tr(entry.type)} • ${tr('common_added_at', { time: escapeHtml(formatDateTime(entry.item.createdAt)) })}</div>
                   </div>
                 </div>
@@ -12351,7 +13665,7 @@ ${uncategorized.map(renderLink).join('\n')}
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${t._icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(t.title || t.url || tr('common_untitled'))}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(t.name || t.title || t.url || tr('common_untitled'))}</div>
                     <div class="text-xs text-muted">${t._typeLabel} • ${escapeHtml(formatRelative(t.trashedAt || t.updatedAt))}</div>
                   </div>
                 </div>
@@ -12419,11 +13733,12 @@ ${uncategorized.map(renderLink).join('\n')}
     // Universal Quick Add / Smart Capture Dialog
     // =======================================================================
     openUniversalQuickAdd() {
-      let detectedType = 'note'; // 'note' | 'bookmark' | 'youtube'
+      let detectedType = 'note'; // 'note' | 'bookmark' | 'youtube' | 'channel'
       const detectContentType = (text) => {
         const trimmed = text.trim();
         if (!trimmed) return 'note';
         if (Nexus.youtube.extractVideoId(trimmed)) return 'youtube';
+        if (Nexus.channels && Nexus.channels.parseChannelUrl(trimmed)) return 'channel';
         if (/^(https?:\/\/|www\.)[^\s]+$/i.test(trimmed) || /^[a-z0-9-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(trimmed)) {
           return 'bookmark';
         }
@@ -12443,6 +13758,7 @@ ${uncategorized.map(renderLink).join('\n')}
               <button type="button" class="pill-tab active" data-qa-mode="note">${tr('note')}</button>
               <button type="button" class="pill-tab" data-qa-mode="bookmark">${tr('bookmark')}</button>
               <button type="button" class="pill-tab" data-qa-mode="youtube">${tr('qa_type_youtube')}</button>
+              <button type="button" class="pill-tab" data-qa-mode="channel">${tr('qa_type_channel')}</button>
             </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
@@ -12456,6 +13772,7 @@ ${uncategorized.map(renderLink).join('\n')}
             const title = document.getElementById('qa-title-input').value.trim();
             app.closeModal();
             if (detectedType === 'youtube') Nexus.youtube.openVideoModal(null, { url: val, title });
+            else if (detectedType === 'channel') Nexus.channels.openChannelModal(null, { url: val, name: title });
             else if (detectedType === 'bookmark') Nexus.bookmarks.openBookmarkModal(null, { url: val, title });
             else Nexus.notes.createNote({ title: title || 'Quick Note', content: val }).then(() => app.navigate('notes'));
           }},
@@ -12470,7 +13787,34 @@ ${uncategorized.map(renderLink).join('\n')}
                 return;
               }
 
-              if (detectedType === 'youtube') {
+              if (detectedType === 'channel') {
+                const parsed = Nexus.channels.parseChannelUrl(raw);
+                if (!parsed) {
+                  app.toast(tr('qa_invalid_ch'), 'warning');
+                  return;
+                }
+                const dup = await Nexus.channels.findDuplicate(parsed);
+                if (dup) {
+                  app.toast(tr('qa_dup_channel', { name: dup.name }), 'warning');
+                  return;
+                }
+                const chName = title || parsed.suggestedName || parsed.handle;
+                const saved = await Nexus.db.save('channels', {
+                  name: chName,
+                  title: chName,
+                  handle: parsed.handle,
+                  url: parsed.url,
+                  channelKey: parsed.channelKey,
+                  categories: [],
+                  tags: [],
+                  trashed: false
+                });
+                await Nexus.db.logActivity('channels', 'created', saved.name, saved.id);
+                await app.refreshBadges();
+                app.closeModal();
+                app.toast(tr('qa_channel_saved'), 'success');
+                if (currentView === 'channels' || currentView === 'dashboard') app.navigate(currentView);
+              } else if (detectedType === 'youtube') {
                 const vid = Nexus.youtube.extractVideoId(raw);
                 if (!vid) {
                   app.toast(tr('qa_invalid_yt'), 'warning');
@@ -12534,7 +13878,8 @@ ${uncategorized.map(renderLink).join('\n')}
         const names = {
           note: tr('qa_type_note'),
           bookmark: tr('qa_type_bookmark'),
-          youtube: tr('qa_type_youtube')
+          youtube: tr('qa_type_youtube'),
+          channel: tr('qa_type_channel')
         };
         label.innerHTML = `${isAuto ? tr('qa_auto_detected') : tr('qa_selected')} <strong>${names[mode]}</strong>`;
         document.querySelectorAll('[data-qa-mode]').forEach((b) =>
@@ -12595,7 +13940,7 @@ ${uncategorized.map(renderLink).join('\n')}
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_search')}</span><kbd class="kbd-hint">Ctrl+K or /</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_capture')}</span><kbd class="kbd-hint">Ctrl+Shift+A</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_sidebar')}</span><kbd class="kbd-hint">[</kbd></div>
-            <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto1')}</span><kbd class="kbd-hint">G then D / N / B / Y</kbd></div>
+            <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto1')}</span><kbd class="kbd-hint">G then D / N / B / Y / H</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto2')}</span><kbd class="kbd-hint">G then C / F / R / T</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto3')}</span><kbd class="kbd-hint">G then I / S</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_editor')}</span><kbd class="kbd-hint">Ctrl+S</kbd></div>

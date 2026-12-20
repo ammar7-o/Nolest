@@ -204,6 +204,12 @@
           icon: 'fa-solid fa-list-ul',
           count: stats.counts.playlists || 0
         },
+        {
+          id: 'channels',
+          label: t('nav_channels'),
+          icon: 'fa-solid fa-tv',
+          count: stats.counts.channels || 0
+        },
         { id: 'categories', label: t('categories'), icon: 'fa-solid fa-tags', count: stats.counts.categories || 0 }
       ];
 
@@ -311,6 +317,7 @@
                 <option value="notes" ${s.defaultView === 'notes' ? 'selected' : ''}>${t('nav_notes')}</option>
                 <option value="bookmarks" ${s.defaultView === 'bookmarks' ? 'selected' : ''}>${t('nav_bookmarks')}</option>
                 <option value="youtube" ${s.defaultView === 'youtube' ? 'selected' : ''}>${t('nav_youtube')}</option>
+                <option value="channels" ${s.defaultView === 'channels' ? 'selected' : ''}>${t('nav_channels')}</option>
                 <option value="favorites" ${s.defaultView === 'favorites' ? 'selected' : ''}>${t('nav_favorites')}</option>
               </select>
             </div>
@@ -346,8 +353,8 @@
 
             <div class="list-stack mb-2">
               <div class="list-row" style="cursor:default;">
-                <span>${t('nav_notes')} / ${t('nav_bookmarks')} / ${t('yt_title')} / ${t('dash_kpi_playlists')}</span>
-                <strong>${stats.counts.notes} / ${stats.counts.bookmarks} / ${stats.counts.videos} / ${stats.counts.playlists}</strong>
+                <span>${t('nav_notes')} / ${t('nav_bookmarks')} / ${t('yt_title')} / ${t('dash_kpi_playlists')} / ${t('nav_channels')}</span>
+                <strong>${stats.counts.notes} / ${stats.counts.bookmarks} / ${stats.counts.videos} / ${stats.counts.playlists} / ${stats.counts.channels || 0}</strong>
               </div>
               <div class="list-row" style="cursor:default;">
                 <span>${t('categories')} / ${t('tags')}</span>

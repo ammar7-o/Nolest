@@ -121,11 +121,12 @@
 
     async executeAndRender(rawQuery) {
       const q = rawQuery.toLowerCase();
-      const [notes, bookmarks, videos, playlists, categories] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels, categories] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
         Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels'),
         Nexus.db.getAll('categories')
       ]);
 
@@ -204,6 +205,26 @@
             icon: 'fa-solid fa-list-ul',
             title: p.title,
             meta: t('pl_video_count_badge', { count: (p.videoIds || []).length })
+          }))
+        });
+      }
+
+      const matchedChannels = channels
+        .filter((ch) =>
+          `${ch.name || ''} ${ch.handle || ''} ${ch.url || ''} ${ch.description || ''} ${ch.notes || ''} ${(ch.tags || []).join(' ')}`
+            .toLowerCase()
+            .includes(q)
+        )
+        .slice(0, 6);
+      if (matchedChannels.length) {
+        groups.push({
+          label: t('nav_channels'),
+          items: matchedChannels.map((ch) => ({
+            type: 'channel',
+            id: ch.id,
+            icon: 'fa-solid fa-tv',
+            title: ch.name,
+            meta: ch.handle || ch.url
           }))
         });
       }

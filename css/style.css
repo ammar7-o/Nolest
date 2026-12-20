@@ -787,7 +787,7 @@ a:hover {
    ========================================================================== */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--gap-grid);
   margin-bottom: 20px;
 }
@@ -845,7 +845,7 @@ a:hover {
 
 .quick-actions-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 20px;
 }
@@ -2055,4 +2055,100 @@ a:hover {
   height: 15px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+/* ==========================================================================
+   YouTube Channels & Category Sections
+   ========================================================================== */
+.channel-card {
+  position: relative;
+}
+
+.channel-avatar {
+  position: relative;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 15px;
+  border: 1px solid var(--border);
+  overflow: visible;
+}
+
+.channel-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.channel-avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  letter-spacing: 0.02em;
+}
+
+.channel-yt-dot {
+  position: absolute;
+  bottom: -2px;
+  inset-inline-end: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: #ef4444;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+}
+
+.channel-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ch-chip-count {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.channel-cat-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.channel-cat-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.channel-cat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.channel-cat-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
 }

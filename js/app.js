@@ -20,6 +20,7 @@
     notes: { titleKey: 'notes_title', icon: 'fa-solid fa-file-lines' },
     bookmarks: { titleKey: 'bm_title', icon: 'fa-solid fa-bookmark' },
     youtube: { titleKey: 'yt_title', icon: 'fa-brands fa-youtube' },
+    channels: { titleKey: 'nav_channels', icon: 'fa-solid fa-tv' },
     categories: { titleKey: 'nav_categories', icon: 'fa-solid fa-layer-group' },
     favorites: { titleKey: 'nav_favorites', icon: 'fa-solid fa-star' },
     recent: { titleKey: 'nav_recent', icon: 'fa-solid fa-clock-rotate-left' },
@@ -199,6 +200,7 @@
             n: 'notes',
             b: 'bookmarks',
             y: 'youtube',
+            h: 'channels',
             c: 'categories',
             f: 'favorites',
             r: 'recent',
@@ -254,6 +256,9 @@
         case 'youtube':
           await Nexus.youtube.renderView(container);
           break;
+        case 'channels':
+          await Nexus.channels.renderView(container, opts);
+          break;
         case 'categories':
           await Nexus.categories.renderView(container, opts.categoryId || null);
           break;
@@ -284,17 +289,20 @@
         await Nexus.youtube.openPlayerModal(id);
       } else if (type === 'playlist') {
         Nexus.playlists.openPlaylistDetail(id);
+      } else if (type === 'channel') {
+        await Nexus.channels.openChannelDetailModal(id);
       } else if (type === 'category') {
         await app.navigate('categories', { categoryId: id });
       }
     },
 
     async refreshBadges() {
-      const [notes, bookmarks, videos, playlists, categories, allTrash] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels, categories, allTrash] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
         Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels'),
         Nexus.db.getAll('categories'),
         app._getTrashedItems()
       ]);
@@ -303,7 +311,8 @@
         notes.filter((x) => x.favorite).length +
         bookmarks.filter((x) => x.favorite).length +
         videos.filter((x) => x.favorite).length +
-        playlists.filter((x) => x.favorite).length;
+        playlists.filter((x) => x.favorite).length +
+        channels.filter((x) => x.favorite).length;
 
       const setTxt = (id, val) => {
         const el = document.getElementById(id);
@@ -313,6 +322,7 @@
       setTxt('nav-count-notes', notes.length);
       setTxt('nav-count-bookmarks', bookmarks.length);
       setTxt('nav-count-videos', videos.length);
+      setTxt('nav-count-channels', channels.length);
       setTxt('nav-count-categories', categories.length);
       setTxt('nav-count-favorites', favCount);
       setTxt('nav-count-trash', allTrash.length);
@@ -323,7 +333,8 @@
         { name: 'notes', typeLabelKey: 'note', icon: 'fa-solid fa-file-lines' },
         { name: 'bookmarks', typeLabelKey: 'bookmark', icon: 'fa-solid fa-bookmark' },
         { name: 'videos', typeLabelKey: 'video', icon: 'fa-brands fa-youtube' },
-        { name: 'playlists', typeLabelKey: 'playlist', icon: 'fa-solid fa-list-ul' }
+        { name: 'playlists', typeLabelKey: 'playlist', icon: 'fa-solid fa-list-ul' },
+        { name: 'channels', typeLabelKey: 'channel', icon: 'fa-solid fa-tv' }
       ];
       const out = [];
       for (const c of cols) {
@@ -342,12 +353,13 @@
     // Dashboard View
     // =======================================================================
     async renderDashboard(container) {
-      const [notes, bookmarks, videos, playlists, categories, activity, lastBackup] =
+      const [notes, bookmarks, videos, playlists, channels, categories, activity, lastBackup] =
         await Promise.all([
           Nexus.db.getAll('notes'),
           Nexus.db.getAll('bookmarks'),
           Nexus.db.getAll('videos'),
           Nexus.db.getAll('playlists'),
+          Nexus.db.getAll('channels'),
           Nexus.db.getAll('categories'),
           Nexus.db.getAll('activity', { includeTrashed: true }),
           Nexus.db.getMeta('lastBackupAt')
@@ -359,13 +371,15 @@
         notes.filter((n) => n.favorite).length +
         bookmarks.filter((b) => b.favorite).length +
         videos.filter((v) => v.favorite).length +
-        playlists.filter((p) => p.favorite).length;
+        playlists.filter((p) => p.favorite).length +
+        channels.filter((c) => c.favorite).length;
 
       const pinnedItems = [
         ...notes.filter((n) => n.pinned).map((n) => ({ type: 'note', icon: 'fa-solid fa-file-lines', item: n })),
         ...bookmarks.filter((b) => b.pinned).map((b) => ({ type: 'bookmark', icon: 'fa-solid fa-bookmark', item: b })),
         ...videos.filter((v) => v.pinned).map((v) => ({ type: 'video', icon: 'fa-brands fa-youtube', item: v })),
-        ...playlists.filter((p) => p.pinned).map((p) => ({ type: 'playlist', icon: 'fa-solid fa-list-ul', item: p }))
+        ...playlists.filter((p) => p.pinned).map((p) => ({ type: 'playlist', icon: 'fa-solid fa-list-ul', item: p })),
+        ...channels.filter((c) => c.pinned).map((c) => ({ type: 'channel', icon: 'fa-solid fa-tv', item: c }))
       ].slice(0, 8);
 
       const recentNotes = [...notes]
@@ -376,7 +390,8 @@
         ...notes.map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ]
         .sort((a, b) => Date.parse(b.item.createdAt || 0) - Date.parse(a.item.createdAt || 0))
         .slice(0, 6);
@@ -386,7 +401,7 @@
         .slice(0, 8);
 
       // Local Analytics calculations
-      const totalItems = Math.max(1, notes.length + bookmarks.length + videos.length + playlists.length);
+      const totalItems = Math.max(1, notes.length + bookmarks.length + videos.length + playlists.length + channels.length);
       const totalWords = notes.reduce((acc, n) => acc + Nexus.notes.computeStats(n.content).words, 0);
       const watchedCount = videos.filter((v) => v.watched).length;
 
@@ -442,6 +457,10 @@
             <div class="kpi-icon" style="background:rgba(16,185,129,0.14); color:#10b981;"><i class="fa-solid fa-list-ul"></i></div>
             <div><div class="kpi-value">${playlists.length}</div><div class="kpi-label">${tr('dash_kpi_playlists')}</div></div>
           </div>
+          <div class="card card-interactive kpi-card" data-nav="channels">
+            <div class="kpi-icon" style="background:rgba(236,72,153,0.14); color:#ec4899;"><i class="fa-solid fa-tv"></i></div>
+            <div><div class="kpi-value">${channels.length}</div><div class="kpi-label">${tr('dash_kpi_channels')}</div></div>
+          </div>
           <div class="card card-interactive kpi-card" data-nav="favorites">
             <div class="kpi-icon" style="background:rgba(245,158,11,0.14); color:#f59e0b;"><i class="fa-solid fa-star"></i></div>
             <div><div class="kpi-value">${favoritesCount}</div><div class="kpi-label">${tr('dash_kpi_favorites')}</div></div>
@@ -461,6 +480,10 @@
           <button class="quick-action-btn" id="qa-new-video">
             <i class="fa-brands fa-youtube"></i>
             <div><div style="font-weight:600; font-size:13.5px;">${tr('qa_new_video')}</div><div class="text-xs text-muted">${tr('qa_new_video_sub')}</div></div>
+          </button>
+          <button class="quick-action-btn" id="qa-new-channel">
+            <i class="fa-solid fa-tv"></i>
+            <div><div style="font-weight:600; font-size:13.5px;">${tr('qa_new_channel')}</div><div class="text-xs text-muted">${tr('qa_new_channel_sub')}</div></div>
           </button>
           <button class="quick-action-btn" id="qa-new-playlist">
             <i class="fa-solid fa-folder-plus"></i>
@@ -485,7 +508,7 @@
                         .map(
                           (p) => `
                         <div class="list-row" data-open-type="${p.type}" data-open-id="${escapeHtml(p.item.id)}">
-                          <span class="flex-center truncate"><i class="${p.icon} text-muted"></i> <strong class="truncate">${escapeHtml(p.item.title || p.item.url)}</strong></span>
+                          <span class="flex-center truncate"><i class="${p.icon} text-muted"></i> <strong class="truncate">${escapeHtml(p.item.name || p.item.title || p.item.url)}</strong></span>
                           <span class="badge">${tr(p.type)}</span>
                         </div>
                       `
@@ -536,7 +559,7 @@
                         .map(
                           (r) => `
                         <div class="list-row" data-open-type="${r.type}" data-open-id="${escapeHtml(r.item.id)}">
-                          <span class="flex-center truncate"><i class="${r.icon} text-muted"></i> <span class="truncate">${escapeHtml(r.item.title || r.item.url)}</span></span>
+                          <span class="flex-center truncate"><i class="${r.icon} text-muted"></i> <span class="truncate">${escapeHtml(r.item.name || r.item.title || r.item.url)}</span></span>
                           <span class="text-xs text-muted">${escapeHtml(formatRelative(r.item.createdAt))}</span>
                         </div>
                       `
@@ -571,6 +594,10 @@
                 <div class="bar-row">
                   <div class="bar-meta"><span>${tr('dash_kpi_playlists')}</span><strong>${playlists.length} (${Math.round((playlists.length / totalItems) * 100)}%)</strong></div>
                   <div class="bar-track"><div class="bar-fill" style="width:${(playlists.length / totalItems) * 100}%; background:#10b981;"></div></div>
+                </div>
+                <div class="bar-row">
+                  <div class="bar-meta"><span>${tr('dash_kpi_channels')}</span><strong>${channels.length} (${Math.round((channels.length / totalItems) * 100)}%)</strong></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${(channels.length / totalItems) * 100}%; background:#ec4899;"></div></div>
                 </div>
               </div>
               <div class="list-stack mt-3">
@@ -634,6 +661,7 @@
       });
       document.getElementById('qa-new-bookmark').addEventListener('click', () => Nexus.bookmarks.openBookmarkModal());
       document.getElementById('qa-new-video').addEventListener('click', () => Nexus.youtube.openVideoModal());
+      document.getElementById('qa-new-channel').addEventListener('click', () => Nexus.channels.openChannelModal());
       document.getElementById('qa-new-playlist').addEventListener('click', () => Nexus.playlists.openPlaylistModal());
 
       container.querySelectorAll('[data-nav]').forEach((el) => {
@@ -653,18 +681,20 @@
     // Favorites View
     // =======================================================================
     async renderFavoritesView(container) {
-      const [notes, bookmarks, videos, playlists] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const items = [
         ...notes.filter((x) => x.favorite).map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.filter((x) => x.favorite).map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.filter((x) => x.favorite).map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.filter((x) => x.favorite).map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.filter((x) => x.favorite).map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.filter((x) => x.favorite).map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ].sort((a, b) => Date.parse(b.item.updatedAt || 0) - Date.parse(a.item.updatedAt || 0));
 
       const filtered = favFilterType === 'all' ? items : items.filter((i) => i.type === favFilterType);
@@ -682,6 +712,7 @@
             <button class="pill-tab ${favFilterType === 'bookmark' ? 'active' : ''}" data-ft="bookmark">${tr('nav_bookmarks')}</button>
             <button class="pill-tab ${favFilterType === 'video' ? 'active' : ''}" data-ft="video">${tr('dash_kpi_videos')}</button>
             <button class="pill-tab ${favFilterType === 'playlist' ? 'active' : ''}" data-ft="playlist">${tr('dash_kpi_playlists')}</button>
+            <button class="pill-tab ${favFilterType === 'channel' ? 'active' : ''}" data-ft="channel">${tr('dash_kpi_channels')}</button>
           </div>
         </div>
 
@@ -703,7 +734,7 @@
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${entry.icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.title || entry.item.url)}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.name || entry.item.title || entry.item.url)}</div>
                     <div class="text-xs text-muted">${tr(entry.type)} • ${tr('common_updated_at', { time: escapeHtml(formatRelative(entry.item.updatedAt)) })}</div>
                   </div>
                 </div>
@@ -736,7 +767,7 @@
       container.querySelectorAll('[data-unfav-id]').forEach((btn) => {
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
-          const colMap = { note: 'notes', bookmark: 'bookmarks', video: 'videos', playlist: 'playlists' };
+          const colMap = { note: 'notes', bookmark: 'bookmarks', video: 'videos', playlist: 'playlists', channel: 'channels' };
           const col = colMap[btn.dataset.unfavCol];
           const rec = await Nexus.db.getById(col, btn.dataset.unfavId);
           if (rec) {
@@ -752,18 +783,20 @@
     // Recently Added View
     // =======================================================================
     async renderRecentView(container) {
-      const [notes, bookmarks, videos, playlists] = await Promise.all([
+      const [notes, bookmarks, videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const all = [
         ...notes.map((x) => ({ type: 'note', label: 'Note', icon: 'fa-solid fa-file-lines', item: x })),
         ...bookmarks.map((x) => ({ type: 'bookmark', label: 'Bookmark', icon: 'fa-solid fa-bookmark', item: x })),
         ...videos.map((x) => ({ type: 'video', label: 'Video', icon: 'fa-brands fa-youtube', item: x })),
-        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x }))
+        ...playlists.map((x) => ({ type: 'playlist', label: 'Playlist', icon: 'fa-solid fa-list-ul', item: x })),
+        ...channels.map((x) => ({ type: 'channel', label: 'Channel', icon: 'fa-solid fa-tv', item: x }))
       ].sort((a, b) => Date.parse(b.item.createdAt || 0) - Date.parse(a.item.createdAt || 0));
 
       const filtered = recentFilterType === 'all' ? all : all.filter((i) => i.type === recentFilterType);
@@ -781,6 +814,7 @@
             <button class="pill-tab ${recentFilterType === 'bookmark' ? 'active' : ''}" data-rt="bookmark">${tr('nav_bookmarks')}</button>
             <button class="pill-tab ${recentFilterType === 'video' ? 'active' : ''}" data-rt="video">${tr('dash_kpi_videos')}</button>
             <button class="pill-tab ${recentFilterType === 'playlist' ? 'active' : ''}" data-rt="playlist">${tr('dash_kpi_playlists')}</button>
+            <button class="pill-tab ${recentFilterType === 'channel' ? 'active' : ''}" data-rt="channel">${tr('dash_kpi_channels')}</button>
           </div>
         </div>
 
@@ -797,7 +831,7 @@
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${entry.icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.title || entry.item.url)}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(entry.item.name || entry.item.title || entry.item.url)}</div>
                     <div class="text-xs text-muted">${tr(entry.type)} • ${tr('common_added_at', { time: escapeHtml(formatDateTime(entry.item.createdAt)) })}</div>
                   </div>
                 </div>
@@ -866,7 +900,7 @@
                 <div class="flex-center truncate" style="gap:12px;">
                   <div class="search-result-icon"><i class="${t._icon}"></i></div>
                   <div style="min-width:0;">
-                    <div class="truncate" style="font-weight:600;">${escapeHtml(t.title || t.url || tr('common_untitled'))}</div>
+                    <div class="truncate" style="font-weight:600;">${escapeHtml(t.name || t.title || t.url || tr('common_untitled'))}</div>
                     <div class="text-xs text-muted">${t._typeLabel} • ${escapeHtml(formatRelative(t.trashedAt || t.updatedAt))}</div>
                   </div>
                 </div>
@@ -934,11 +968,12 @@
     // Universal Quick Add / Smart Capture Dialog
     // =======================================================================
     openUniversalQuickAdd() {
-      let detectedType = 'note'; // 'note' | 'bookmark' | 'youtube'
+      let detectedType = 'note'; // 'note' | 'bookmark' | 'youtube' | 'channel'
       const detectContentType = (text) => {
         const trimmed = text.trim();
         if (!trimmed) return 'note';
         if (Nexus.youtube.extractVideoId(trimmed)) return 'youtube';
+        if (Nexus.channels && Nexus.channels.parseChannelUrl(trimmed)) return 'channel';
         if (/^(https?:\/\/|www\.)[^\s]+$/i.test(trimmed) || /^[a-z0-9-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(trimmed)) {
           return 'bookmark';
         }
@@ -958,6 +993,7 @@
               <button type="button" class="pill-tab active" data-qa-mode="note">${tr('note')}</button>
               <button type="button" class="pill-tab" data-qa-mode="bookmark">${tr('bookmark')}</button>
               <button type="button" class="pill-tab" data-qa-mode="youtube">${tr('qa_type_youtube')}</button>
+              <button type="button" class="pill-tab" data-qa-mode="channel">${tr('qa_type_channel')}</button>
             </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
@@ -971,6 +1007,7 @@
             const title = document.getElementById('qa-title-input').value.trim();
             app.closeModal();
             if (detectedType === 'youtube') Nexus.youtube.openVideoModal(null, { url: val, title });
+            else if (detectedType === 'channel') Nexus.channels.openChannelModal(null, { url: val, name: title });
             else if (detectedType === 'bookmark') Nexus.bookmarks.openBookmarkModal(null, { url: val, title });
             else Nexus.notes.createNote({ title: title || 'Quick Note', content: val }).then(() => app.navigate('notes'));
           }},
@@ -985,7 +1022,34 @@
                 return;
               }
 
-              if (detectedType === 'youtube') {
+              if (detectedType === 'channel') {
+                const parsed = Nexus.channels.parseChannelUrl(raw);
+                if (!parsed) {
+                  app.toast(tr('qa_invalid_ch'), 'warning');
+                  return;
+                }
+                const dup = await Nexus.channels.findDuplicate(parsed);
+                if (dup) {
+                  app.toast(tr('qa_dup_channel', { name: dup.name }), 'warning');
+                  return;
+                }
+                const chName = title || parsed.suggestedName || parsed.handle;
+                const saved = await Nexus.db.save('channels', {
+                  name: chName,
+                  title: chName,
+                  handle: parsed.handle,
+                  url: parsed.url,
+                  channelKey: parsed.channelKey,
+                  categories: [],
+                  tags: [],
+                  trashed: false
+                });
+                await Nexus.db.logActivity('channels', 'created', saved.name, saved.id);
+                await app.refreshBadges();
+                app.closeModal();
+                app.toast(tr('qa_channel_saved'), 'success');
+                if (currentView === 'channels' || currentView === 'dashboard') app.navigate(currentView);
+              } else if (detectedType === 'youtube') {
                 const vid = Nexus.youtube.extractVideoId(raw);
                 if (!vid) {
                   app.toast(tr('qa_invalid_yt'), 'warning');
@@ -1049,7 +1113,8 @@
         const names = {
           note: tr('qa_type_note'),
           bookmark: tr('qa_type_bookmark'),
-          youtube: tr('qa_type_youtube')
+          youtube: tr('qa_type_youtube'),
+          channel: tr('qa_type_channel')
         };
         label.innerHTML = `${isAuto ? tr('qa_auto_detected') : tr('qa_selected')} <strong>${names[mode]}</strong>`;
         document.querySelectorAll('[data-qa-mode]').forEach((b) =>
@@ -1110,7 +1175,7 @@
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_search')}</span><kbd class="kbd-hint">Ctrl+K or /</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_capture')}</span><kbd class="kbd-hint">Ctrl+Shift+A</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_sidebar')}</span><kbd class="kbd-hint">[</kbd></div>
-            <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto1')}</span><kbd class="kbd-hint">G then D / N / B / Y</kbd></div>
+            <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto1')}</span><kbd class="kbd-hint">G then D / N / B / Y / H</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto2')}</span><kbd class="kbd-hint">G then C / F / R / T</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_goto3')}</span><kbd class="kbd-hint">G then I / S</kbd></div>
             <div class="list-row" style="cursor:default;"><span>${tr('app_shortcut_editor')}</span><kbd class="kbd-hint">Ctrl+S</kbd></div>

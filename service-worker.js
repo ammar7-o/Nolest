@@ -1,7 +1,7 @@
 /**
  * nolest Service Worker - Offline-first App Shell Caching
  */
-const CACHE_NAME = 'nolest-cache-v3';
+const CACHE_NAME = 'nolest-cache-v4';
 
 const APP_SHELL = [
   './',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/bookmarks.js',
   './js/youtube.js',
   './js/playlists.js',
+  './js/channels.js',
   './js/search.js',
   './js/import-export.js',
   './js/app.js',

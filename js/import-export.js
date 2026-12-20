@@ -70,7 +70,8 @@
           {
             exportedAt: data.exportedAt,
             videos: data.collections.videos,
-            playlists: data.collections.playlists
+            playlists: data.collections.playlists,
+            channels: data.collections.channels || []
           },
           null,
           2
@@ -78,7 +79,7 @@
       );
       zip.file(
         'README.txt',
-        `${t('ie_readme_title')}: ${data.exportedAt}\nNotes: ${data.collections.notes.length}\nBookmarks: ${data.collections.bookmarks.length}\nVideos: ${data.collections.videos.length}\nPlaylists: ${data.collections.playlists.length}\n`
+        `${t('ie_readme_title')}: ${data.exportedAt}\nNotes: ${data.collections.notes.length}\nBookmarks: ${data.collections.bookmarks.length}\nVideos: ${data.collections.videos.length}\nPlaylists: ${data.collections.playlists.length}\nChannels: ${(data.collections.channels || []).length}\n`
       );
 
       const blob = await zip.generateAsync({ type: 'blob' });
@@ -89,16 +90,18 @@
     },
 
     async exportYouTubeJson() {
-      const [videos, playlists] = await Promise.all([
+      const [videos, playlists, channels] = await Promise.all([
         Nexus.db.getAll('videos', { includeTrashed: true }),
-        Nexus.db.getAll('playlists', { includeTrashed: true })
+        Nexus.db.getAll('playlists', { includeTrashed: true }),
+        Nexus.db.getAll('channels', { includeTrashed: true })
       ]);
       const payload = JSON.stringify(
         {
           app: 'nolestYouTube',
           exportedAt: Nexus.utils.nowISO(),
           videos,
-          playlists
+          playlists,
+          channels
         },
         null,
         2
@@ -133,6 +136,7 @@
       const bCount = (cols.bookmarks || []).length;
       const vCount = (cols.videos || []).length;
       const pCount = (cols.playlists || []).length;
+      const chCount = (cols.channels || []).length;
       const cCount = (cols.categories || []).length;
 
       Nexus.app.openModal({
@@ -144,6 +148,7 @@
             <div class="list-row" style="cursor:default;"><span>${t('nav_bookmarks')}</span><strong>${bCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('dash_kpi_videos')}</span><strong>${vCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('dash_kpi_playlists')}</span><strong>${pCount}</strong></div>
+            <div class="list-row" style="cursor:default;"><span>${t('nav_channels')}</span><strong>${chCount}</strong></div>
             <div class="list-row" style="cursor:default;"><span>${t('categories')}</span><strong>${cCount}</strong></div>
           </div>
           <div class="form-group">
@@ -180,6 +185,7 @@
                 'bookmarks',
                 'videos',
                 'playlists',
+                'channels',
                 'tags',
                 'settings'
               ];
@@ -375,15 +381,17 @@
       const existingIdSet = new Set(existingVideos.map((v) => v.videoId));
       let candidates = [];
       let playlistsToImport = [];
+      let channelsToImport = [];
 
       // Try JSON first
       try {
         const parsed = JSON.parse(text);
         if (Array.isArray(parsed)) {
           candidates = parsed;
-        } else if (parsed && Array.isArray(parsed.videos)) {
-          candidates = parsed.videos;
+        } else if (parsed && (Array.isArray(parsed.videos) || Array.isArray(parsed.channels))) {
+          candidates = Array.isArray(parsed.videos) ? parsed.videos : [];
           if (Array.isArray(parsed.playlists)) playlistsToImport = parsed.playlists;
+          if (Array.isArray(parsed.channels)) channelsToImport = parsed.channels;
         }
       } catch {
         // Parse line-by-line YouTube URLs
@@ -400,7 +408,7 @@
         }
       }
 
-      if (!candidates.length && !playlistsToImport.length) {
+      if (!candidates.length && !playlistsToImport.length && !channelsToImport.length) {
         Nexus.app.toast(t('ie_no_yt'), 'warning');
         return;
       }
@@ -429,6 +437,28 @@
       for (const pl of playlistsToImport) {
         if (pl && pl.title) {
           await Nexus.db.save('playlists', { ...pl, trashed: false });
+        }
+      }
+
+      if (Nexus.channels) {
+        for (const ch of channelsToImport) {
+          if (!ch || !ch.url) continue;
+          const parsedCh = Nexus.channels.parseChannelUrl(ch.url);
+          const dup = await Nexus.channels.findDuplicate(parsedCh || { url: ch.url, channelKey: ch.channelKey });
+          if (dup) {
+            skipped++;
+            continue;
+          }
+          await Nexus.db.save('channels', {
+            ...ch,
+            name: ch.name || ch.title || (parsedCh && parsedCh.suggestedName) || ch.url,
+            title: ch.name || ch.title || (parsedCh && parsedCh.suggestedName) || ch.url,
+            url: (parsedCh && parsedCh.url) || ch.url,
+            handle: ch.handle || (parsedCh && parsedCh.handle) || '',
+            channelKey: ch.channelKey || (parsedCh && parsedCh.channelKey) || '',
+            trashed: false
+          });
+          added++;
         }
       }
 

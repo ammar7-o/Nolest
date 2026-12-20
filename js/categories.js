@@ -218,12 +218,13 @@
 
     async renderView(container, initialCatId = null) {
       if (initialCatId !== null) selectedCategoryId = initialCatId;
-      const [catList, notes, bookmarks, videos, playlists] = await Promise.all([
+      const [catList, notes, bookmarks, videos, playlists, channels] = await Promise.all([
         categories.getAll(),
         Nexus.db.getAll('notes'),
         Nexus.db.getAll('bookmarks'),
         Nexus.db.getAll('videos'),
-        Nexus.db.getAll('playlists')
+        Nexus.db.getAll('playlists'),
+        Nexus.db.getAll('channels')
       ]);
 
       const { escapeHtml } = Nexus.utils;
@@ -234,7 +235,8 @@
           notes: notes.filter(match).length,
           bookmarks: bookmarks.filter(match).length,
           videos: videos.filter(match).length,
-          playlists: playlists.filter(match).length
+          playlists: playlists.filter(match).length,
+          channels: channels.filter(match).length
         };
       };
 
@@ -248,7 +250,8 @@
           const fBookmarks = bookmarks.filter(match);
           const fVideos = videos.filter(match);
           const fPlaylists = playlists.filter(match);
-          const total = fNotes.length + fBookmarks.length + fVideos.length + fPlaylists.length;
+          const fChannels = channels.filter(match);
+          const total = fNotes.length + fBookmarks.length + fVideos.length + fPlaylists.length + fChannels.length;
 
           detailHtml = `
             <div class="card mt-3">
@@ -307,6 +310,16 @@
                   `
                     )
                     .join('')}
+                  ${fChannels
+                    .map(
+                      (ch) => `
+                    <div class="list-row" data-open-type="channel" data-open-id="${escapeHtml(ch.id)}">
+                      <span class="flex-center"><i class="fa-solid fa-tv text-muted"></i> <strong>${escapeHtml(ch.name)}</strong> ${ch.handle ? `<span class="text-xs text-muted">${escapeHtml(ch.handle)}</span>` : ''}</span>
+                      <span class="badge">${t('channel')}</span>
+                    </div>
+                  `
+                    )
+                    .join('')}
                 </div>
               `
               }
@@ -332,7 +345,7 @@
           ${catList
             .map((cat) => {
               const counts = countForCat(cat.id);
-              const total = counts.notes + counts.bookmarks + counts.videos + counts.playlists;
+              const total = counts.notes + counts.bookmarks + counts.videos + counts.playlists + counts.channels;
               const isSel = selectedCategoryId === cat.id;
               return `
                 <div class="card card-interactive" style="${isSel ? `border-color:${cat.color}; box-shadow:0 0 0 2px ${cat.color}25;` : ''}">
@@ -360,6 +373,7 @@
                     <span class="badge">${t('cat_bookmarks_badge', { count: counts.bookmarks })}</span>
                     <span class="badge">${t('cat_videos_badge', { count: counts.videos })}</span>
                     <span class="badge">${t('cat_playlists_badge', { count: counts.playlists })}</span>
+                    <span class="badge">${t('cat_channels_badge', { count: counts.channels })}</span>
                   </div>
                 </div>
               `;

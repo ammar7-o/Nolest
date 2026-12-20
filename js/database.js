@@ -15,6 +15,7 @@
     'bookmarkFolders',
     'videos',
     'playlists',
+    'channels',
     'categories',
     'tags',
     'settings',
@@ -603,13 +604,14 @@ Tip: You can edit or delete this welcome note anytime.
     },
 
     async exportAllData() {
-      const [notes, bookmarks, bookmarkFolders, videos, playlists, categories, tags, settings, activity] =
+      const [notes, bookmarks, bookmarkFolders, videos, playlists, channels, categories, tags, settings, activity] =
         await Promise.all([
           db.getAll('notes', { includeTrashed: true }),
           db.getAll('bookmarks', { includeTrashed: true }),
           db.getAll('bookmarkFolders', { includeTrashed: true }),
           db.getAll('videos', { includeTrashed: true }),
           db.getAll('playlists', { includeTrashed: true }),
+          db.getAll('channels', { includeTrashed: true }),
           db.getAll('categories', { includeTrashed: true }),
           db.getAll('tags', { includeTrashed: true }),
           db.getAll('settings', { includeTrashed: true }),
@@ -626,6 +628,7 @@ Tip: You can edit or delete this welcome note anytime.
           bookmarkFolders,
           videos,
           playlists,
+          channels,
           categories,
           tags,
           settings,
@@ -654,7 +657,7 @@ Tip: You can edit or delete this welcome note anytime.
       }
 
       if (allowed.has('categories')) {
-        for (const col of ['notes', 'bookmarks', 'videos', 'playlists']) {
+        for (const col of ['notes', 'bookmarks', 'videos', 'playlists', 'channels']) {
           const items = await db.getAll(col, { includeTrashed: true });
           for (const item of items) {
             if (Array.isArray(item.categories) && item.categories.length) {
@@ -685,7 +688,7 @@ Tip: You can edit or delete this welcome note anytime.
     },
 
     async getStorageStats() {
-      const collections = ['notes', 'bookmarks', 'bookmarkFolders', 'videos', 'playlists', 'categories', 'tags', 'activity'];
+      const collections = ['notes', 'bookmarks', 'bookmarkFolders', 'videos', 'playlists', 'channels', 'categories', 'tags', 'activity'];
       const counts = {};
       let estimatedBytes = 0;
 
