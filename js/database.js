@@ -464,6 +464,15 @@ Tip: You can edit or delete this welcome note anytime.
       }
     },
 
+    _emitDataChange(collection, action = 'saved') {
+      if (typeof document === 'undefined' || !document.dispatchEvent) return;
+      try {
+        document.dispatchEvent(
+          new CustomEvent('nexus:data-changed', { detail: { collection, action } })
+        );
+      } catch (_) {}
+    },
+
     async save(collection, record) {
       const store = db.getStore(collection);
       const now = utils.nowISO();
@@ -485,6 +494,7 @@ Tip: You can edit or delete this welcome note anytime.
         await db.syncTags(normalized.tags);
       }
 
+      db._emitDataChange(collection, 'saved');
       return normalized;
     },
 
@@ -533,6 +543,7 @@ Tip: You can edit or delete this welcome note anytime.
 
     async remove(collection, id) {
       await db.getStore(collection).removeItem(id);
+      db._emitDataChange(collection, 'removed');
     },
 
     async getMeta(key, fallback = null) {
@@ -568,6 +579,7 @@ Tip: You can edit or delete this welcome note anytime.
           await store.removeItem(stale.id);
         }
       }
+      db._emitDataChange('activity', 'saved');
       return entry;
     },
 
@@ -654,6 +666,7 @@ Tip: You can edit or delete this welcome note anytime.
 
       for (const name of cleared) {
         await db.getStore(name).clear();
+        db._emitDataChange(name, 'cleared');
       }
 
       if (allowed.has('categories')) {
@@ -685,6 +698,7 @@ Tip: You can edit or delete this welcome note anytime.
       }
       await db.setMeta('schemaVersion', SCHEMA_VERSION);
       await db.seedIfFirstRun();
+      COLLECTION_NAMES.forEach((name) => db._emitDataChange(name, 'cleared'));
     },
 
     async getStorageStats() {

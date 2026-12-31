@@ -212,6 +212,9 @@
   <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Embedded Workspace Snapshot (used by single-file HTML auto-save) -->
+  <script id="nolest-embedded-data" type="application/json">null</script>
+
   <!-- Vendor Libraries (Local Offline-First) -->
   <script src="./assets/vendor/localforage.min.js"></script>
   <script src="./assets/vendor/marked.min.js"></script>
@@ -222,6 +225,8 @@
   <!-- Nexus Application Modules -->
   <script src="./js/database.js"></script>
   <script src="./js/i18n.js"></script>
+  <script src="./js/cloud-sync.js"></script>
+  <script src="./js/file-store.js"></script>
   <script src="./js/settings.js"></script>
   <script src="./js/categories.js"></script>
   <script src="./js/notes.js"></script>

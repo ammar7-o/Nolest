@@ -2662,6 +2662,9 @@ a:hover {
   <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Embedded Workspace Snapshot (used by single-file HTML auto-save) -->
+  <script id="nolest-embedded-data" type="application/json">null</script>
+
   <!-- Vendor Libraries (Local Offline-First) -->
   <script data-source="./assets/vendor/localforage.min.js">
 /*!
@@ -4386,6 +4389,15 @@ Tip: You can edit or delete this welcome note anytime.
       }
     },
 
+    _emitDataChange(collection, action = 'saved') {
+      if (typeof document === 'undefined' || !document.dispatchEvent) return;
+      try {
+        document.dispatchEvent(
+          new CustomEvent('nexus:data-changed', { detail: { collection, action } })
+        );
+      } catch (_) {}
+    },
+
     async save(collection, record) {
       const store = db.getStore(collection);
       const now = utils.nowISO();
@@ -4407,6 +4419,7 @@ Tip: You can edit or delete this welcome note anytime.
         await db.syncTags(normalized.tags);
       }
 
+      db._emitDataChange(collection, 'saved');
       return normalized;
     },
 
@@ -4455,6 +4468,7 @@ Tip: You can edit or delete this welcome note anytime.
 
     async remove(collection, id) {
       await db.getStore(collection).removeItem(id);
+      db._emitDataChange(collection, 'removed');
     },
 
     async getMeta(key, fallback = null) {
@@ -4490,6 +4504,7 @@ Tip: You can edit or delete this welcome note anytime.
           await store.removeItem(stale.id);
         }
       }
+      db._emitDataChange('activity', 'saved');
       return entry;
     },
 
@@ -4576,6 +4591,7 @@ Tip: You can edit or delete this welcome note anytime.
 
       for (const name of cleared) {
         await db.getStore(name).clear();
+        db._emitDataChange(name, 'cleared');
       }
 
       if (allowed.has('categories')) {
@@ -4607,6 +4623,7 @@ Tip: You can edit or delete this welcome note anytime.
       }
       await db.setMeta('schemaVersion', SCHEMA_VERSION);
       await db.seedIfFirstRun();
+      COLLECTION_NAMES.forEach((name) => db._emitDataChange(name, 'cleared'));
     },
 
     async getStorageStats() {
@@ -5307,6 +5324,91 @@ Tip: You can edit or delete this welcome note anytime.
       set_font_mono: 'Monospace (JetBrains Mono)',
       set_font_serif: 'Serif (Merriweather / Georgia)',
       set_invalid_json: 'Invalid settings JSON file',
+
+      // Cloud Sync & Single-File Auto-Save
+      set_sync_title: 'Cloud Sync',
+      set_sync_subtitle: 'Sync notes, bookmarks, videos, playlists, channels, categories, and tags with Dropbox or WebDAV.',
+      set_sync_provider: 'Sync Provider',
+      set_sync_off: 'Off',
+      set_sync_dropbox: 'Dropbox',
+      set_sync_webdav: 'WebDAV',
+      set_sync_enable: 'Enable cloud sync',
+      set_sync_auto: 'Auto-sync changes automatically',
+      set_sync_dropbox_app_key: 'Dropbox App Key',
+      set_sync_dropbox_app_key_ph: 'Your Dropbox app key',
+      set_sync_dropbox_redirect: 'OAuth Redirect URI (add this to your Dropbox app)',
+      set_sync_copy: 'Copy',
+      set_sync_copied: 'Copied to clipboard',
+      set_sync_dropbox_connect: 'Connect Dropbox',
+      set_sync_dropbox_reconnect: 'Reconnect Dropbox',
+      set_sync_dropbox_disconnect: 'Disconnect',
+      set_sync_dropbox_connected: 'Connected as {name}',
+      set_sync_dropbox_not_connected: 'Not connected',
+      set_sync_dropbox_help: 'Create an app in the Dropbox App Console with App Folder access, add the redirect URI below to its OAuth redirect URIs, then connect. Sync file: /nolest-sync.json inside the app folder.',
+      set_sync_webdav_url: 'WebDAV folder or file URL',
+      set_sync_webdav_url_ph: 'https://example.com/remote.php/dav/files/user/',
+      set_sync_webdav_username: 'Username',
+      set_sync_webdav_password: 'Password / App password',
+      set_sync_webdav_help: 'Uses HTTP Basic authentication. If the URL ends with /, nolest-sync.json is stored inside that folder. Your WebDAV server must allow CORS requests from this page.',
+      set_sync_save: 'Save Sync Settings',
+      set_sync_now: 'Sync Now',
+      set_sync_test: 'Test Connection',
+      set_sync_credentials_note: 'Sync credentials stay in this browser and are never uploaded or written into the HTML file.',
+      set_sync_status: 'Sync Status',
+      set_sync_last_sync: 'Last sync',
+      set_sync_never: 'Never',
+      set_sync_status_success: 'Synced successfully',
+      set_sync_status_error: 'Sync error',
+      set_sync_status_idle: 'Not synced yet',
+      set_sync_busy: 'Syncing...',
+      set_sync_saved_toast: 'Cloud sync settings saved',
+      set_sync_success_toast: 'Sync complete',
+      set_sync_failed_toast: 'Sync failed: {error}',
+      set_sync_test_ok: 'Connection works: {detail}',
+      set_sync_test_failed: 'Connection test failed: {error}',
+      set_sync_dropbox_connected_toast: 'Dropbox connected',
+      set_sync_dropbox_auth_failed: 'Dropbox connection failed: {error}',
+      set_sync_dropbox_disconnected_toast: 'Dropbox disconnected',
+      sync_err_provider: 'Choose a sync provider first',
+      sync_err_dropbox_app_key: 'Enter your Dropbox App Key first',
+      sync_err_dropbox_redirect: 'Dropbox OAuth requires the app to be served over http(s), not opened from file://',
+      sync_err_dropbox_not_connected: 'Connect your Dropbox account first',
+      sync_err_dropbox_token: 'Dropbox did not return a refresh token. Please reconnect.',
+      sync_err_popup_blocked: 'The Dropbox sign-in popup was blocked. Allow popups for this page and try again.',
+      sync_err_webdav_url: 'Enter a valid http(s) WebDAV URL',
+      sync_err_webdav_auth: 'WebDAV authentication failed (401/403)',
+      sync_err_http_status: 'Server returned HTTP {status}',
+      sync_err_remote_invalid: 'The remote sync file is not a valid nolest sync file',
+      sync_err_crypto: 'Secure browser crypto is unavailable on this page',
+      sync_err_network: 'Network request failed. Check your connection and CORS settings.',
+
+      set_file_title: 'Single-File HTML Auto-Save',
+      set_file_desc: 'Store the whole workspace inside nolest-standalone.html and auto-save changes back to the same file using the browser File System Access API.',
+      set_file_not_standalone: 'Open nolest-standalone.html to enable saving directly into that HTML file.',
+      set_file_unsupported: 'This browser does not support the File System Access API. Use Chrome, Edge, or Opera for direct file auto-save.',
+      set_file_linked: 'Linked file',
+      set_file_permission: 'Write permission',
+      set_file_not_linked: 'No HTML file linked',
+      set_file_permission_needed: 'Permission needed to save',
+      set_file_permission_granted: 'Write access granted',
+      set_file_auto_save: 'Auto-save changes to the linked HTML file',
+      set_file_link_existing: 'Link Existing HTML File',
+      set_file_save_as: 'Save As New HTML File',
+      set_file_save_now: 'Save Now',
+      set_file_reconnect: 'Allow Access',
+      set_file_unlink: 'Unlink File',
+      set_file_last_save: 'Last file save',
+      set_file_note: 'The embedded snapshot includes notes, bookmarks, videos, playlists, channels, categories, tags, settings, and activity. Sync credentials are never written into the file.',
+      set_file_linked_toast: 'Linked to {name} and saved workspace',
+      set_file_saved_toast: 'Saved workspace to {name}',
+      set_file_unlinked_toast: 'HTML file unlinked',
+      set_file_failed_toast: 'File save failed: {error}',
+      file_err_no_handle: 'No HTML file is linked yet',
+      file_err_permission: 'Write permission for the linked HTML file was denied',
+      file_err_not_standalone: 'Open nolest-standalone.html to use single-file auto-save',
+      file_err_unsupported: 'File System Access API is not supported in this browser',
+      file_err_invalid_file: 'Selected file is not a nolest standalone HTML file',
+
       acc_indigo: 'Indigo',
       acc_blue: 'Blue',
       acc_emerald: 'Emerald',
@@ -6024,6 +6126,91 @@ Tip: You can edit or delete this welcome note anytime.
       set_font_mono: 'أحادي المسافة (JetBrains Mono)',
       set_font_serif: 'مزخرف (Merriweather / Georgia)',
       set_invalid_json: 'ملف JSON لإعدادات غير صالح',
+
+      // المزامنة السحابية والحفظ التلقائي في ملف HTML واحد
+      set_sync_title: 'المزامنة السحابية',
+      set_sync_subtitle: 'زامن الملاحظات والإشارات والفيديوهات وقوائم التشغيل والقنوات والتصنيفات والوسوم مع Dropbox أو WebDAV.',
+      set_sync_provider: 'مزوّد المزامنة',
+      set_sync_off: 'إيقاف',
+      set_sync_dropbox: 'Dropbox',
+      set_sync_webdav: 'WebDAV',
+      set_sync_enable: 'تفعيل المزامنة السحابية',
+      set_sync_auto: 'مزامنة التغييرات تلقائياً',
+      set_sync_dropbox_app_key: 'مفتاح تطبيق Dropbox (App Key)',
+      set_sync_dropbox_app_key_ph: 'أدخل App Key الخاص بتطبيق Dropbox',
+      set_sync_dropbox_redirect: 'رابط إعادة التوجيه OAuth (أضفه إلى تطبيق Dropbox)',
+      set_sync_copy: 'نسخ',
+      set_sync_copied: 'تم النسخ إلى الحافظة',
+      set_sync_dropbox_connect: 'ربط Dropbox',
+      set_sync_dropbox_reconnect: 'إعادة ربط Dropbox',
+      set_sync_dropbox_disconnect: 'فصل الحساب',
+      set_sync_dropbox_connected: 'متصل باسم {name}',
+      set_sync_dropbox_not_connected: 'غير متصل',
+      set_sync_dropbox_help: 'أنشئ تطبيقاً في Dropbox App Console بصلاحية App Folder، وأضف رابط إعادة التوجيه أدناه إلى روابط OAuth، ثم اضغط ربط. يُحفظ ملف المزامنة في /nolest-sync.json داخل مجلد التطبيق.',
+      set_sync_webdav_url: 'رابط مجلد أو ملف WebDAV',
+      set_sync_webdav_url_ph: 'https://example.com/remote.php/dav/files/user/',
+      set_sync_webdav_username: 'اسم المستخدم',
+      set_sync_webdav_password: 'كلمة المرور / كلمة مرور التطبيق',
+      set_sync_webdav_help: 'يستخدم مصادقة HTTP Basic. إذا انتهى الرابط بـ / فسيُحفظ ملف nolest-sync.json داخله. يجب أن يسمح خادم WebDAV بطلبات CORS من هذه الصفحة.',
+      set_sync_save: 'حفظ إعدادات المزامنة',
+      set_sync_now: 'مزامنة الآن',
+      set_sync_test: 'اختبار الاتصال',
+      set_sync_credentials_note: 'تبقى بيانات اعتماد المزامنة في هذا المتصفح فقط ولا تُرفع أبداً ولا تُكتب داخل ملف HTML.',
+      set_sync_status: 'حالة المزامنة',
+      set_sync_last_sync: 'آخر مزامنة',
+      set_sync_never: 'أبداً',
+      set_sync_status_success: 'تمت المزامنة بنجاح',
+      set_sync_status_error: 'خطأ في المزامنة',
+      set_sync_status_idle: 'لم تتم المزامنة بعد',
+      set_sync_busy: 'جارٍ المزامنة...',
+      set_sync_saved_toast: 'تم حفظ إعدادات المزامنة السحابية',
+      set_sync_success_toast: 'اكتملت المزامنة',
+      set_sync_failed_toast: 'فشلت المزامنة: {error}',
+      set_sync_test_ok: 'الاتصال يعمل: {detail}',
+      set_sync_test_failed: 'فشل اختبار الاتصال: {error}',
+      set_sync_dropbox_connected_toast: 'تم ربط Dropbox',
+      set_sync_dropbox_auth_failed: 'فشل ربط Dropbox: {error}',
+      set_sync_dropbox_disconnected_toast: 'تم فصل Dropbox',
+      sync_err_provider: 'اختر مزوّد المزامنة أولاً',
+      sync_err_dropbox_app_key: 'أدخل مفتاح تطبيق Dropbox أولاً',
+      sync_err_dropbox_redirect: 'تتطلب مزامنة Dropbox تشغيل التطبيق عبر http(s) وليس من file://',
+      sync_err_dropbox_not_connected: 'اربط حساب Dropbox أولاً',
+      sync_err_dropbox_token: 'لم يُرجع Dropbox رمز تحديث. يرجى إعادة الربط.',
+      sync_err_popup_blocked: 'تم حجب نافذة تسجيل الدخول إلى Dropbox. اسمح بالنوافذ المنبثقة لهذه الصفحة ثم حاول مجدداً.',
+      sync_err_webdav_url: 'أدخل رابط WebDAV صالحاً يبدأ بـ http(s)',
+      sync_err_webdav_auth: 'فشلت مصادقة WebDAV (401/403)',
+      sync_err_http_status: 'أرجع الخادم رمز HTTP {status}',
+      sync_err_remote_invalid: 'ملف المزامنة البعيد ليس ملف مزامنة nolest صالحاً',
+      sync_err_crypto: 'تشفير المتصفح الآمن غير متاح في هذه الصفحة',
+      sync_err_network: 'فشل طلب الشبكة. تحقق من الاتصال وإعدادات CORS.',
+
+      set_file_title: 'الحفظ التلقائي في ملف HTML واحد',
+      set_file_desc: 'احفظ مساحة العمل كاملة داخل nolest-standalone.html واحفظ التغييرات تلقائياً في نفس الملف باستخدام واجهة File System Access API في المتصفح.',
+      set_file_not_standalone: 'افتح ملف nolest-standalone.html لتفعيل الحفظ المباشر داخل ملف HTML هذا.',
+      set_file_unsupported: 'هذا المتصفح لا يدعم واجهة File System Access API. استخدم Chrome أو Edge أو Opera للحفظ التلقائي المباشر في الملف.',
+      set_file_linked: 'الملف المرتبط',
+      set_file_permission: 'إذن الكتابة',
+      set_file_not_linked: 'لا يوجد ملف HTML مرتبط',
+      set_file_permission_needed: 'مطلوب إذن للحفظ',
+      set_file_permission_granted: 'تم منح إذن الكتابة',
+      set_file_auto_save: 'حفظ التغييرات تلقائياً في ملف HTML المرتبط',
+      set_file_link_existing: 'ربط ملف HTML موجود',
+      set_file_save_as: 'حفظ كملف HTML جديد',
+      set_file_save_now: 'حفظ الآن',
+      set_file_reconnect: 'السماح بالوصول',
+      set_file_unlink: 'إلغاء ربط الملف',
+      set_file_last_save: 'آخر حفظ في الملف',
+      set_file_note: 'تتضمن اللقطة المدمجة الملاحظات والإشارات والفيديوهات وقوائم التشغيل والقنوات والتصنيفات والوسوم والإعدادات والنشاط. لا تُكتب بيانات اعتماد المزامنة داخل الملف أبداً.',
+      set_file_linked_toast: 'تم الربط بملف {name} وحفظ مساحة العمل',
+      set_file_saved_toast: 'تم حفظ مساحة العمل في {name}',
+      set_file_unlinked_toast: 'تم إلغاء ربط ملف HTML',
+      set_file_failed_toast: 'فشل حفظ الملف: {error}',
+      file_err_no_handle: 'لا يوجد ملف HTML مرتبط بعد',
+      file_err_permission: 'تم رفض إذن الكتابة لملف HTML المرتبط',
+      file_err_not_standalone: 'افتح nolest-standalone.html لاستخدام الحفظ التلقائي في ملف واحد',
+      file_err_unsupported: 'واجهة File System Access API غير مدعومة في هذا المتصفح',
+      file_err_invalid_file: 'الملف المحدد ليس ملف nolest standalone HTML صالحاً',
+
       acc_indigo: 'النيلي',
       acc_blue: 'الأزرق',
       acc_emerald: 'الزمردي',
@@ -6150,6 +6337,1271 @@ Tip: You can edit or delete this welcome note anytime.
   };
 
   Nexus.i18n = i18n;
+})(window);
+
+</script>
+  <script data-source="./js/cloud-sync.js">
+/**
+ * Nexus Cloud Sync Module
+ * Optional two-way sync of workspace content with Dropbox (OAuth 2 PKCE,
+ * App Folder) or any WebDAV server using HTTP Basic authentication.
+ *
+ * Sync is record-based and merges changes by updatedAt, using the last synced
+ * manifest to propagate deletions made on either side.
+ */
+(function (global) {
+  'use strict';
+
+  const Nexus = (global.Nexus = global.Nexus || {});
+
+  function t(key, vars) {
+    return Nexus.i18n ? Nexus.i18n.t(key, vars) : key;
+  }
+
+  const SYNC_COLLECTIONS = [
+    'notes',
+    'bookmarks',
+    'bookmarkFolders',
+    'videos',
+    'playlists',
+    'channels',
+    'categories',
+    'tags'
+  ];
+
+  const CONFIG_META_KEY = 'syncConfig';
+  const BASE_META_KEY = 'syncBase';
+  const STATUS_META_KEY = 'syncStatus';
+  const PENDING_OAUTH_KEY = 'nexus_dropbox_oauth_pending';
+  const SYNC_FILENAME = 'nolest-sync.json';
+  const DROPBOX_PATH = '/nolest-sync.json';
+  const AUTO_DEBOUNCE_MS = 1800;
+  const AUTO_PERIODIC_MS = 5 * 60 * 1000;
+
+  const DEFAULT_CONFIG = {
+    provider: 'none', // 'none' | 'dropbox' | 'webdav'
+    enabled: false,
+    autoSync: true,
+    dropboxAppKey: '',
+    dropboxRefreshToken: '',
+    dropboxAccount: '',
+    webdavUrl: '',
+    webdavUsername: '',
+    webdavPassword: ''
+  };
+
+  let syncing = false;
+  let pendingSync = false;
+  let debounceTimer = null;
+  let periodicTimer = null;
+  let listenersBound = false;
+  let tokenCache = { key: '', token: '', expiresAt: 0 };
+
+  function redirectUri() {
+    if (typeof location === 'undefined') return '';
+    return `${location.origin}${location.pathname}`;
+  }
+
+  function isHttpOrigin() {
+    return typeof location !== 'undefined' && /^https?:$/i.test(location.protocol);
+  }
+
+  function base64Url(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function randomString(length) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    const bytes = new Uint8Array(length);
+    global.crypto.getRandomValues(bytes);
+    let out = '';
+    for (let i = 0; i < length; i++) out += chars[bytes[i] % chars.length];
+    return out;
+  }
+
+  async function pkceChallenge(verifier) {
+    if (!global.crypto || !global.crypto.subtle) {
+      throw new Error(t('sync_err_crypto'));
+    }
+    const digest = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    return base64Url(new Uint8Array(digest));
+  }
+
+  function basicAuthHeader(username, password) {
+    if (!username && !password) return '';
+    const bytes = new TextEncoder().encode(`${username || ''}:${password || ''}`);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return `Basic ${btoa(binary)}`;
+  }
+
+  function normalizeWebdavUrl(raw) {
+    let url = String(raw || '').trim();
+    if (!url) return '';
+    if (!/^https?:\/\//i.test(url)) {
+      throw new Error(t('sync_err_webdav_url'));
+    }
+    if (url.endsWith('/')) url += SYNC_FILENAME;
+    return url;
+  }
+
+  function validateConfig(cfg) {
+    if (!cfg.provider || cfg.provider === 'none') {
+      throw new Error(t('sync_err_provider'));
+    }
+    if (cfg.provider === 'dropbox') {
+      if (!String(cfg.dropboxAppKey || '').trim()) throw new Error(t('sync_err_dropbox_app_key'));
+      if (!String(cfg.dropboxRefreshToken || '').trim()) throw new Error(t('sync_err_dropbox_not_connected'));
+    } else if (cfg.provider === 'webdav') {
+      normalizeWebdavUrl(cfg.webdavUrl);
+    } else {
+      throw new Error(t('sync_err_provider'));
+    }
+  }
+
+  function isConfigured(cfg) {
+    try {
+      validateConfig(cfg);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function updatedMs(record) {
+    const ms = Date.parse(record && (record.updatedAt || record.createdAt || ''));
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+
+  function copyRecord(record) {
+    return JSON.parse(JSON.stringify(record));
+  }
+
+  function buildBase(collections) {
+    const base = {};
+    for (const col of SYNC_COLLECTIONS) {
+      base[col] = {};
+      for (const rec of collections[col] || []) {
+        if (rec && rec.id) base[col][rec.id] = rec.updatedAt || rec.createdAt || '';
+      }
+    }
+    return base;
+  }
+
+  function normalizeCollections(raw) {
+    const out = {};
+    for (const col of SYNC_COLLECTIONS) {
+      out[col] = Array.isArray(raw && raw[col]) ? raw[col].filter((r) => r && r.id) : [];
+    }
+    return out;
+  }
+
+  async function requestJson(url, options) {
+    let res;
+    try {
+      res = await fetch(url, options);
+    } catch (err) {
+      const detail = err && err.message ? ` (${err.message})` : '';
+      throw new Error(t('sync_err_network') + detail);
+    }
+    return res;
+  }
+
+  // =========================================================================
+  // Dropbox provider
+  // =========================================================================
+  async function getDropboxAccessToken(cfg, forceRefresh = false) {
+    const appKey = String(cfg.dropboxAppKey || '').trim();
+    const refreshToken = String(cfg.dropboxRefreshToken || '').trim();
+    if (!appKey) throw new Error(t('sync_err_dropbox_app_key'));
+    if (!refreshToken) throw new Error(t('sync_err_dropbox_not_connected'));
+
+    const cacheKey = `${appKey}:${refreshToken}`;
+    if (!forceRefresh && tokenCache.key === cacheKey && Date.now() < tokenCache.expiresAt - 60000) {
+      return tokenCache.token;
+    }
+
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: appKey
+    });
+    const res = await requestJson('https://api.dropboxapi.com/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error_description || data.error || t('sync_err_http_status', { status: res.status }));
+    }
+    tokenCache = {
+      key: cacheKey,
+      token: data.access_token,
+      expiresAt: Date.now() + (Number(data.expires_in) || 14400) * 1000
+    };
+    return tokenCache.token;
+  }
+
+  async function dropboxDownload(cfg) {
+    const token = await getDropboxAccessToken(cfg);
+    const res = await requestJson('https://content.dropboxapi.com/2/files/download', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Dropbox-API-Arg': JSON.stringify({ path: DROPBOX_PATH })
+      }
+    });
+    if (res.status === 409) {
+      const err = await res.json().catch(() => ({}));
+      if (err && err.error && err.error['.tag'] === 'path' && err.error.path && err.error.path['.tag'] === 'not_found') {
+        return null;
+      }
+      throw new Error((err && err.error_summary) || t('sync_err_http_status', { status: res.status }));
+    }
+    if (!res.ok) {
+      throw new Error(t('sync_err_http_status', { status: res.status }));
+    }
+    const text = await res.text();
+    if (!text.trim()) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(t('sync_err_remote_invalid'));
+    }
+  }
+
+  async function dropboxUpload(cfg, payload) {
+    const token = await getDropboxAccessToken(cfg);
+    const res = await requestJson('https://content.dropboxapi.com/2/files/upload', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+        'Dropbox-API-Arg': JSON.stringify({
+          path: DROPBOX_PATH,
+          mode: 'overwrite',
+          autorename: false,
+          mute: true
+        })
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const data = await res.clone().json().catch(() => ({}));
+      throw new Error((data && data.error_summary) || t('sync_err_http_status', { status: res.status }));
+    }
+  }
+
+  async function dropboxAccountName(accessToken) {
+    try {
+      const res = await requestJson('https://api.dropboxapi.com/2/users/get_current_account', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (!res.ok) return '';
+      const data = await res.json();
+      return (
+        (data && ((data.name && data.name.display_name) || data.email)) ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }
+
+  async function exchangeDropboxCode(pending, code) {
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      code_verifier: pending.verifier,
+      client_id: pending.appKey,
+      redirect_uri: pending.redirectUri
+    });
+    const res = await requestJson('https://api.dropboxapi.com/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+      throw new Error(data.error_description || data.error || t('sync_err_http_status', { status: res.status }));
+    }
+    const account = await dropboxAccountName(data.access_token);
+    return {
+      refreshToken: data.refresh_token || '',
+      account
+    };
+  }
+
+  // =========================================================================
+  // WebDAV provider
+  // =========================================================================
+  async function webdavDownload(cfg) {
+    const url = normalizeWebdavUrl(cfg.webdavUrl);
+    const headers = { Accept: 'application/json' };
+    const auth = basicAuthHeader(cfg.webdavUsername, cfg.webdavPassword);
+    if (auth) headers.Authorization = auth;
+
+    const res = await requestJson(url, { method: 'GET', headers, cache: 'no-store' });
+    if (res.status === 404) return null;
+    if (res.status === 401 || res.status === 403) throw new Error(t('sync_err_webdav_auth'));
+    if (!res.ok) throw new Error(t('sync_err_http_status', { status: res.status }));
+    const text = await res.text();
+    if (!text.trim()) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(t('sync_err_remote_invalid'));
+    }
+  }
+
+  async function webdavUpload(cfg, payload) {
+    const url = normalizeWebdavUrl(cfg.webdavUrl);
+    const headers = { 'Content-Type': 'application/json' };
+    const auth = basicAuthHeader(cfg.webdavUsername, cfg.webdavPassword);
+    if (auth) headers.Authorization = auth;
+
+    const res = await requestJson(url, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload)
+    });
+    if (res.status === 401 || res.status === 403) throw new Error(t('sync_err_webdav_auth'));
+    if (!res.ok) throw new Error(t('sync_err_http_status', { status: res.status }));
+  }
+
+  async function fetchRemote(cfg) {
+    if (cfg.provider === 'dropbox') return dropboxDownload(cfg);
+    if (cfg.provider === 'webdav') return webdavDownload(cfg);
+    throw new Error(t('sync_err_provider'));
+  }
+
+  async function uploadRemote(cfg, payload) {
+    if (cfg.provider === 'dropbox') return dropboxUpload(cfg, payload);
+    if (cfg.provider === 'webdav') return webdavUpload(cfg, payload);
+    throw new Error(t('sync_err_provider'));
+  }
+
+  // =========================================================================
+  // Record-level merge
+  // =========================================================================
+  async function buildLocalCollections() {
+    const data = await Nexus.db.exportAllData();
+    return {
+      schemaVersion: data.schemaVersion,
+      collections: normalizeCollections(data.collections)
+    };
+  }
+
+  function validateRemotePayload(remote) {
+    if (!remote || typeof remote !== 'object') throw new Error(t('sync_err_remote_invalid'));
+    if (!remote.collections || typeof remote.collections !== 'object') {
+      throw new Error(t('sync_err_remote_invalid'));
+    }
+    return normalizeCollections(remote.collections);
+  }
+
+  async function mergeCollections(localCols, remoteCols, base) {
+    const merged = {};
+    const stats = { pulled: 0, removedLocal: 0, conflicts: 0, pushed: 0 };
+    const localById = {};
+    const remoteById = {};
+
+    for (const col of SYNC_COLLECTIONS) {
+      localById[col] = new Map((localCols[col] || []).filter((r) => r && r.id).map((r) => [r.id, r]));
+      remoteById[col] = new Map((remoteCols[col] || []).filter((r) => r && r.id).map((r) => [r.id, r]));
+    }
+
+    for (const col of SYNC_COLLECTIONS) {
+      const out = [];
+      const ids = new Set([...localById[col].keys(), ...remoteById[col].keys()]);
+      const colBase = (base && base[col]) || {};
+
+      for (const id of ids) {
+        const localRec = localById[col].get(id) || null;
+        const remoteRec = remoteById[col].get(id) || null;
+        const baseTs = colBase[id];
+        const hasBase = baseTs !== undefined && baseTs !== null;
+
+        if (localRec && remoteRec) {
+          const localChanged = hasBase ? (localRec.updatedAt || localRec.createdAt || '') !== baseTs : true;
+          const remoteChanged = hasBase ? (remoteRec.updatedAt || remoteRec.createdAt || '') !== baseTs : true;
+          const localMs = updatedMs(localRec);
+          const remoteMs = updatedMs(remoteRec);
+
+          if (localChanged && remoteChanged && localMs !== remoteMs) stats.conflicts++;
+
+          let winner = localRec;
+          if (remoteMs > localMs) {
+            winner = remoteRec;
+          } else if (localMs === remoteMs) {
+            winner = localRec;
+          }
+
+          if (winner === remoteRec) {
+            await Nexus.db.save(col, { ...copyRecord(remoteRec), _preserveTimestamps: true });
+            stats.pulled++;
+          }
+          out.push(copyRecord(winner));
+        } else if (localRec && !remoteRec) {
+          const localChanged = hasBase ? (localRec.updatedAt || localRec.createdAt || '') !== baseTs : true;
+          if (hasBase && !localChanged) {
+            // Unchanged locally since last sync and missing remotely: deleted on another device.
+            await Nexus.db.remove(col, id);
+            stats.removedLocal++;
+          } else {
+            // New local record or edited after remote deletion: keep it.
+            out.push(copyRecord(localRec));
+            stats.pushed++;
+          }
+        } else if (!localRec && remoteRec) {
+          const remoteChanged = hasBase ? (remoteRec.updatedAt || remoteRec.createdAt || '') !== baseTs : true;
+          if (hasBase && !remoteChanged) {
+            // Deleted locally and unchanged remotely: remove from remote snapshot.
+            stats.pushed++;
+          } else {
+            // New remote record or edited after local deletion: restore it locally.
+            await Nexus.db.save(col, { ...copyRecord(remoteRec), _preserveTimestamps: true });
+            stats.pulled++;
+            out.push(copyRecord(remoteRec));
+          }
+        }
+      }
+      merged[col] = out;
+    }
+
+    return { merged, stats };
+  }
+
+  // =========================================================================
+  // Status helpers
+  // =========================================================================
+  async function readStatus() {
+    return (await Nexus.db.getMeta(STATUS_META_KEY, {})) || {};
+  }
+
+  async function recordStatus(patch) {
+    const prev = await readStatus();
+    const next = { ...prev, ...patch };
+    await Nexus.db.setMeta(STATUS_META_KEY, next);
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new CustomEvent('nexus-sync-status', { detail: next }));
+    }
+    return next;
+  }
+
+  // =========================================================================
+  // Public sync API
+  // =========================================================================
+  const sync = {
+    SYNC_COLLECTIONS,
+    DEFAULT_CONFIG,
+    SYNC_FILENAME,
+    DROPBOX_PATH,
+
+    isSyncing() {
+      return syncing;
+    },
+
+    getDropboxRedirectUri() {
+      return redirectUri();
+    },
+
+    async getConfig() {
+      const saved = await Nexus.db.getMeta(CONFIG_META_KEY, {});
+      return { ...DEFAULT_CONFIG, ...(saved || {}) };
+    },
+
+    async getStatus() {
+      return await readStatus();
+    },
+
+    async saveConfig(patch) {
+      const current = await sync.getConfig();
+      const next = { ...current, ...(patch || {}) };
+      delete next.id;
+      await Nexus.db.setMeta(CONFIG_META_KEY, next);
+      if (listenersBound) {
+        sync._schedulePeriodic();
+        const wasReady = current.enabled && current.autoSync && isConfigured(current);
+        const isReady = next.enabled && next.autoSync && isConfigured(next);
+        if (isReady && !wasReady) sync._scheduleAutoSync(700);
+      }
+      return next;
+    },
+
+    async clearConfig() {
+      await Nexus.db.setMeta(CONFIG_META_KEY, { ...DEFAULT_CONFIG });
+      tokenCache = { key: '', token: '', expiresAt: 0 };
+      return { ...DEFAULT_CONFIG };
+    },
+
+    isConfigured,
+
+    async init() {
+      const cfg = await sync.getConfig();
+      sync._bindListeners();
+      sync._schedulePeriodic();
+      if (cfg.enabled && cfg.autoSync && isConfigured(cfg)) {
+        setTimeout(() => {
+          sync.syncNow({ manual: false }).catch(() => {});
+        }, AUTO_DEBOUNCE_MS);
+      }
+      return cfg;
+    },
+
+    _bindListeners() {
+      if (listenersBound || typeof document === 'undefined') return;
+      listenersBound = true;
+
+      document.addEventListener('nexus:data-changed', (e) => {
+        const col = e && e.detail && e.detail.collection;
+        if (col && !SYNC_COLLECTIONS.includes(col)) return;
+        if (syncing) return;
+        sync._scheduleAutoSync();
+      });
+
+      global.addEventListener('online', () => {
+        sync._scheduleAutoSync(500);
+      });
+
+      global.addEventListener('message', (event) => {
+        if (event.origin !== global.location.origin) return;
+        const data = event.data;
+        if (!data || data.type !== 'nexus-dropbox-oauth') return;
+        if (data.ok) {
+          Nexus.app.toast(t('sync_dropbox_connected_toast'), 'success');
+          if (Nexus.app.getCurrentView() === 'settings') {
+            const container = document.getElementById('view-container');
+            if (container && Nexus.settings) Nexus.settings.renderView(container);
+          }
+        } else if (data.error) {
+          Nexus.app.toast(t('sync_dropbox_auth_failed', { error: data.error }), 'error');
+        }
+      });
+    },
+
+    _scheduleAutoSync(delay = AUTO_DEBOUNCE_MS) {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        debounceTimer = null;
+        if (syncing) return;
+        const cfg = await sync.getConfig();
+        if (!cfg.enabled || !cfg.autoSync || !isConfigured(cfg)) return;
+        sync.syncNow({ manual: false }).catch(() => {});
+      }, delay);
+    },
+
+    _schedulePeriodic() {
+      if (periodicTimer) clearInterval(periodicTimer);
+      periodicTimer = setInterval(async () => {
+        if (syncing) return;
+        const cfg = await sync.getConfig();
+        if (!cfg.enabled || !cfg.autoSync || !isConfigured(cfg)) return;
+        sync.syncNow({ manual: false }).catch(() => {});
+      }, AUTO_PERIODIC_MS);
+    },
+
+    async syncNow(opts = {}) {
+      const manual = opts.manual !== false;
+      if (syncing) {
+        pendingSync = true;
+        return { busy: true };
+      }
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+
+      const cfg = await sync.getConfig();
+      try {
+        validateConfig(cfg);
+      } catch (err) {
+        if (manual) throw err;
+        await recordStatus({
+          lastAttemptAt: Nexus.utils.nowISO(),
+          lastResult: 'error',
+          lastError: err.message,
+          lastProvider: cfg.provider
+        });
+        throw err;
+      }
+
+      syncing = true;
+      await recordStatus({
+        lastAttemptAt: Nexus.utils.nowISO(),
+        lastProvider: cfg.provider,
+        syncing: true
+      });
+
+      try {
+        const remote = await fetchRemote(cfg);
+        const remoteCols = remote ? validateRemotePayload(remote) : normalizeCollections({});
+        const localData = await buildLocalCollections();
+        const base = await Nexus.db.getMeta(BASE_META_KEY, null);
+        const { merged, stats } = await mergeCollections(localData.collections, remoteCols, base);
+
+        const payload = {
+          app: 'nolest-sync',
+          schemaVersion: localData.schemaVersion || 3,
+          exportedAt: Nexus.utils.nowISO(),
+          provider: cfg.provider,
+          collections: merged
+        };
+
+        await uploadRemote(cfg, payload);
+        await Nexus.db.setMeta(BASE_META_KEY, buildBase(merged));
+
+        const now = Nexus.utils.nowISO();
+        const summary = { ...stats };
+        await recordStatus({
+          syncing: false,
+          lastSyncAt: now,
+          lastAttemptAt: now,
+          lastResult: 'success',
+          lastError: null,
+          lastProvider: cfg.provider,
+          summary
+        });
+
+        if (typeof document !== 'undefined') {
+          document.dispatchEvent(new CustomEvent('nexus-sync-complete', { detail: { ok: true, summary } }));
+        }
+        if (manual) Nexus.app.toast(t('sync_success_toast'), 'success');
+        return { ok: true, summary };
+      } catch (err) {
+        const message = err && err.message ? err.message : String(err);
+        await recordStatus({
+          syncing: false,
+          lastAttemptAt: Nexus.utils.nowISO(),
+          lastResult: 'error',
+          lastError: message,
+          lastProvider: cfg.provider
+        });
+        if (typeof document !== 'undefined') {
+          document.dispatchEvent(new CustomEvent('nexus-sync-complete', { detail: { ok: false, error: message } }));
+        }
+        if (manual) {
+          Nexus.app.toast(t('sync_failed_toast', { error: message }), 'error', 5000);
+        }
+        throw err;
+      } finally {
+        syncing = false;
+        if (pendingSync) {
+          pendingSync = false;
+          sync._scheduleAutoSync(800);
+        }
+      }
+    },
+
+    async testConnection() {
+      const cfg = await sync.getConfig();
+      validateConfig(cfg);
+
+      if (cfg.provider === 'dropbox') {
+        const token = await getDropboxAccessToken(cfg, true);
+        const res = await requestJson('https://api.dropboxapi.com/2/users/get_current_account', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error((data && data.error_summary) || t('sync_err_http_status', { status: res.status }));
+        }
+        const data = await res.json();
+        const name = (data && data.name && data.name.display_name) || (data && data.email) || 'Dropbox';
+        return { detail: name };
+      }
+
+      if (cfg.provider === 'webdav') {
+        const url = normalizeWebdavUrl(cfg.webdavUrl);
+        const headers = {};
+        const auth = basicAuthHeader(cfg.webdavUsername, cfg.webdavPassword);
+        if (auth) headers.Authorization = auth;
+        const res = await requestJson(url, { method: 'GET', headers, cache: 'no-store' });
+        if (res.status === 401 || res.status === 403) throw new Error(t('sync_err_webdav_auth'));
+        if (!res.ok && res.status !== 404) {
+          throw new Error(t('sync_err_http_status', { status: res.status }));
+        }
+        return { detail: url };
+      }
+
+      throw new Error(t('sync_err_provider'));
+    },
+
+    // =========================================================================
+    // Dropbox OAuth 2 PKCE flow
+    // =========================================================================
+    async startDropboxAuth() {
+      if (!isHttpOrigin()) throw new Error(t('sync_err_dropbox_redirect'));
+      const cfg = await sync.getConfig();
+      const appKey = String(cfg.dropboxAppKey || '').trim();
+      if (!appKey) throw new Error(t('sync_err_dropbox_app_key'));
+
+      const verifier = randomString(64);
+      const challenge = await pkceChallenge(verifier);
+      const state = randomString(24);
+      const redirect = redirectUri();
+      const pending = { state, verifier, appKey, redirectUri: redirect, createdAt: Date.now() };
+
+      try {
+        sessionStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify(pending));
+      } catch {
+        throw new Error(t('sync_err_crypto'));
+      }
+
+      const authUrl = new URL('https://www.dropbox.com/oauth2/authorize');
+      authUrl.searchParams.set('client_id', appKey);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('token_access_type', 'offline');
+      authUrl.searchParams.set('code_challenge', challenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+      authUrl.searchParams.set('redirect_uri', redirect);
+      authUrl.searchParams.set('state', state);
+
+      const popup = global.open(
+        authUrl.toString(),
+        'nolest-dropbox-oauth',
+        'width=540,height=680,menubar=no,toolbar=no,location=yes,resizable=yes,scrollbars=yes'
+      );
+      if (!popup) {
+        try {
+          sessionStorage.removeItem(PENDING_OAUTH_KEY);
+        } catch (_) {}
+        throw new Error(t('sync_err_popup_blocked'));
+      }
+      try {
+        popup.focus();
+      } catch (_) {}
+      return true;
+    },
+
+    _cleanOAuthUrl() {
+      try {
+        const url = new URL(global.location.href);
+        ['code', 'state', 'error', 'error_description', 'error_reason'].forEach((k) => url.searchParams.delete(k));
+        global.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      } catch (_) {}
+    },
+
+    async handleOAuthCallback() {
+      if (typeof global.location === 'undefined') return null;
+      const url = new URL(global.location.href);
+      const code = url.searchParams.get('code');
+      const state = url.searchParams.get('state');
+      const oauthError = url.searchParams.get('error');
+      if (!code && !oauthError) return null;
+
+      let pending = null;
+      try {
+        pending = JSON.parse(sessionStorage.getItem(PENDING_OAUTH_KEY) || 'null');
+      } catch (_) {
+        pending = null;
+      }
+      if (!pending || !state || pending.state !== state) return null;
+
+      const isPopup = !!(global.opener && global.opener !== global);
+      try {
+        sessionStorage.removeItem(PENDING_OAUTH_KEY);
+      } catch (_) {}
+      sync._cleanOAuthUrl();
+
+      if (oauthError) {
+        const msg = url.searchParams.get('error_description') || oauthError;
+        if (isPopup) {
+          try {
+            global.opener.postMessage(
+              { type: 'nexus-dropbox-oauth', ok: false, error: msg },
+              global.location.origin
+            );
+          } catch (_) {}
+          setTimeout(() => global.close(), 80);
+          return { isPopup: true, ok: false, error: msg };
+        }
+        throw new Error(msg);
+      }
+
+      try {
+        const token = await exchangeDropboxCode(pending, code);
+        const cfg = await sync.getConfig();
+        if (!token.refreshToken && !cfg.dropboxRefreshToken) {
+          throw new Error(t('sync_err_dropbox_token'));
+        }
+        await sync.saveConfig({
+          provider: 'dropbox',
+          dropboxAppKey: pending.appKey,
+          dropboxRefreshToken: token.refreshToken || cfg.dropboxRefreshToken,
+          dropboxAccount: token.account || cfg.dropboxAccount || ''
+        });
+        tokenCache = { key: '', token: '', expiresAt: 0 };
+
+        if (isPopup) {
+          try {
+            global.opener.postMessage(
+              { type: 'nexus-dropbox-oauth', ok: true, account: token.account || '' },
+              global.location.origin
+            );
+          } catch (_) {}
+          setTimeout(() => global.close(), 80);
+          return { isPopup: true, ok: true, account: token.account || '' };
+        }
+        return { isPopup: false, ok: true, account: token.account || '' };
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        if (isPopup) {
+          try {
+            global.opener.postMessage(
+              { type: 'nexus-dropbox-oauth', ok: false, error: msg },
+              global.location.origin
+            );
+          } catch (_) {}
+          setTimeout(() => global.close(), 80);
+          return { isPopup: true, ok: false, error: msg };
+        }
+        throw err;
+      }
+    },
+
+    async disconnectDropbox() {
+      await sync.saveConfig({ dropboxRefreshToken: '', dropboxAccount: '' });
+      tokenCache = { key: '', token: '', expiresAt: 0 };
+    }
+  };
+
+  Nexus.sync = sync;
+})(window);
+
+</script>
+  <script data-source="./js/file-store.js">
+/**
+ * Nexus Single-File HTML Store
+ * Embeds the full workspace snapshot inside nolest-standalone.html and, where
+ * supported by the browser (File System Access API), auto-saves changes back
+ * to the same HTML file the workspace was opened from.
+ */
+(function (global) {
+  'use strict';
+
+  const Nexus = (global.Nexus = global.Nexus || {});
+
+  function t(key, vars) {
+    return Nexus.i18n ? Nexus.i18n.t(key, vars) : key;
+  }
+
+  const MARKER_ID = 'nolest-embedded-data';
+  const HANDLE_META_KEY = 'fileSystemHandle';
+  const CONFIG_META_KEY = 'fileSaveConfig';
+  const APPLIED_META_KEY = 'fileEmbeddedAppliedAt';
+  const LAST_SAVE_META_KEY = 'fileLastSaveAt';
+  const ERROR_META_KEY = 'fileLastError';
+
+  const DATA_COLLECTIONS = [
+    'notes',
+    'bookmarks',
+    'bookmarkFolders',
+    'videos',
+    'playlists',
+    'channels',
+    'categories',
+    'tags',
+    'settings',
+    'activity'
+  ];
+
+  const DEFAULT_CONFIG = { autoSave: true };
+  const PICKER_TYPES = [
+    { description: 'HTML document', accept: { 'text/html': ['.html', '.htm'] } }
+  ];
+
+  let templateHtml = '';
+  let handle = null;
+  let writing = false;
+  let hydrating = false;
+  let initialized = false;
+  let listenersBound = false;
+  let saveTimer = null;
+  let pendingSave = false;
+  let gesturePromptTried = false;
+
+  function isStandalone() {
+    return !!document.querySelector('script[data-source="./js/app.js"]');
+  }
+
+  function isSupported() {
+    return (
+      typeof global.showOpenFilePicker === 'function' &&
+      typeof global.showSaveFilePicker === 'function'
+    );
+  }
+
+  function captureTemplate() {
+    if (templateHtml) return;
+    const doctype = document.doctype ? `<!DOCTYPE ${document.doctype.name}>\n` : '<!DOCTYPE html>\n';
+    templateHtml = doctype + document.documentElement.outerHTML;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', captureTemplate);
+  } else {
+    captureTemplate();
+  }
+
+  function serializeForScript(obj) {
+    return JSON.stringify(obj)
+      .replace(/</g, '\\u003c')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+  }
+
+  function replaceEmbeddedData(html, jsonText) {
+    const re = new RegExp(
+      `(<script\\b[^>]*\\bid=["']${MARKER_ID}["'][^>]*>)[\\s\\S]*?(<\\/script>)`,
+      'i'
+    );
+    if (!re.test(html)) return null;
+    return html.replace(re, (_match, open, close) => `${open}${jsonText}${close}`);
+  }
+
+  function emitStatus(extra = {}) {
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new CustomEvent('nexus-file-status', { detail: extra }));
+    }
+  }
+
+  async function buildSnapshot() {
+    const data = await Nexus.db.exportAllData();
+    return {
+      app: 'nolest',
+      schemaVersion: data.schemaVersion || 3,
+      exportedAt: Nexus.utils.nowISO(),
+      collections: data.collections
+    };
+  }
+
+  async function getConfig() {
+    const saved = await Nexus.db.getMeta(CONFIG_META_KEY, {});
+    return { ...DEFAULT_CONFIG, ...(saved || {}) };
+  }
+
+  async function ensureWritePermission(targetHandle, request) {
+    if (!targetHandle) throw new Error(t('file_err_no_handle'));
+    let permission = 'prompt';
+    try {
+      permission = await targetHandle.queryPermission({ mode: 'readwrite' });
+    } catch (_) {
+      permission = 'prompt';
+    }
+    if (permission !== 'granted' && request) {
+      try {
+        permission = await targetHandle.requestPermission({ mode: 'readwrite' });
+      } catch (_) {
+        permission = 'denied';
+      }
+    }
+    if (permission !== 'granted') throw new Error(t('file_err_permission'));
+    return true;
+  }
+
+  async function writeSnapshotTo(targetHandle, opts = {}) {
+    const { requestPermission = false, useTemplateIfEmpty = false } = opts;
+    await ensureWritePermission(targetHandle, requestPermission);
+
+    const snapshot = await buildSnapshot();
+    const jsonText = serializeForScript(snapshot);
+
+    let currentHtml = '';
+    try {
+      currentHtml = await (await targetHandle.getFile()).text();
+    } catch (_) {
+      currentHtml = '';
+    }
+
+    let updated = replaceEmbeddedData(currentHtml, jsonText);
+    if (!updated && (!currentHtml.trim() || !currentHtml.trim().startsWith('<'))) {
+      if (!useTemplateIfEmpty) throw new Error(t('file_err_invalid_file'));
+      if (!templateHtml) captureTemplate();
+      updated = replaceEmbeddedData(templateHtml, jsonText);
+    }
+    if (!updated) {
+      if (useTemplateIfEmpty && !currentHtml.trim()) {
+        updated = replaceEmbeddedData(templateHtml, jsonText);
+      }
+      if (!updated) throw new Error(t('file_err_invalid_file'));
+    }
+
+    const writable = await targetHandle.createWritable();
+    try {
+      await writable.write(updated);
+      await writable.close();
+    } catch (err) {
+      try {
+        await writable.abort();
+      } catch (_) {}
+      throw err;
+    }
+
+    const now = snapshot.exportedAt;
+    await Nexus.db.setMeta(APPLIED_META_KEY, now);
+    await Nexus.db.setMeta(LAST_SAVE_META_KEY, now);
+    await Nexus.db.setMeta(ERROR_META_KEY, null);
+    return snapshot;
+  }
+
+  function scheduleSave(delay = 800) {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      fileStore.saveToFile({ manual: false }).catch(() => {});
+    }, delay);
+  }
+
+  const fileStore = {
+    MARKER_ID,
+    DEFAULT_CONFIG,
+
+    isSupported,
+    isStandalone,
+
+    async getConfig() {
+      return getConfig();
+    },
+
+    async saveConfig(patch) {
+      const current = await getConfig();
+      const next = { ...current, ...(patch || {}) };
+      await Nexus.db.setMeta(CONFIG_META_KEY, next);
+      return next;
+    },
+
+    async getStatus() {
+      let permission = null;
+      if (handle) {
+        try {
+          permission = await handle.queryPermission({ mode: 'readwrite' });
+        } catch (_) {
+          permission = 'prompt';
+        }
+      }
+      return {
+        supported: isSupported(),
+        standalone: isStandalone(),
+        linked: !!handle,
+        fileName: handle ? handle.name : '',
+        permission,
+        autoSave: (await getConfig()).autoSave,
+        lastSaveAt: await Nexus.db.getMeta(LAST_SAVE_META_KEY, null),
+        lastError: await Nexus.db.getMeta(ERROR_META_KEY, null),
+        writing
+      };
+    },
+
+    /**
+     * If the loaded standalone HTML contains an embedded snapshot, restore it
+     * into IndexedDB before the rest of the app boots.
+     */
+    async applyEmbeddedData() {
+      const el = document.getElementById(MARKER_ID);
+      if (!el) return false;
+      const text = (el.textContent || '').trim();
+      if (!text || text === 'null') return false;
+
+      let snapshot;
+      try {
+        snapshot = JSON.parse(text);
+      } catch (err) {
+        console.warn('[Nexus File] Embedded data is not valid JSON:', err);
+        return false;
+      }
+      if (!snapshot || snapshot.app !== 'nolest' || !snapshot.collections) return false;
+
+      const marker = snapshot.exportedAt || '';
+      if (marker && (await Nexus.db.getMeta(APPLIED_META_KEY, null)) === marker) {
+        return false;
+      }
+
+      hydrating = true;
+      try {
+        for (const col of DATA_COLLECTIONS) {
+          await Nexus.db.getStore(col).clear();
+        }
+        for (const col of DATA_COLLECTIONS) {
+          const records = Array.isArray(snapshot.collections[col]) ? snapshot.collections[col] : [];
+          for (const rec of records) {
+            if (!rec || !rec.id) continue;
+            await Nexus.db.save(col, { ...rec, _preserveTimestamps: true });
+          }
+        }
+        await Nexus.db.setMeta('schemaVersion', snapshot.schemaVersion || 3);
+        await Nexus.db.setMeta('initialized', true);
+        if (marker) await Nexus.db.setMeta(APPLIED_META_KEY, marker);
+        // Local IndexedDB was replaced by the HTML snapshot: start cloud merge fresh.
+        await Nexus.db.setMeta('syncBase', null);
+        return true;
+      } finally {
+        hydrating = false;
+      }
+    },
+
+    async init() {
+      if (initialized) return;
+      initialized = true;
+      if (!isStandalone()) return;
+
+      if (isSupported()) {
+        try {
+          const saved = await Nexus.db.getMeta(HANDLE_META_KEY, null);
+          if (saved && typeof saved.queryPermission === 'function') handle = saved;
+        } catch (err) {
+          console.warn('[Nexus File] Could not load linked file handle:', err);
+        }
+      }
+
+      if (!listenersBound) {
+        listenersBound = true;
+
+        document.addEventListener('nexus:data-changed', () => {
+          if (!initialized || hydrating || writing || !isStandalone()) return;
+          getConfig()
+            .then((cfg) => {
+              if (cfg.autoSave && handle) scheduleSave();
+            })
+            .catch(() => {});
+        });
+
+        document.addEventListener(
+          'click',
+          async () => {
+            if (gesturePromptTried || !initialized || !handle || writing) return;
+            gesturePromptTried = true;
+            try {
+              const cfg = await getConfig();
+              if (!cfg.autoSave) return;
+              const perm = await handle.queryPermission({ mode: 'readwrite' });
+              if (perm === 'prompt') {
+                const granted = await handle.requestPermission({ mode: 'readwrite' });
+                if (granted === 'granted') {
+                  emitStatus({ permission: 'granted' });
+                  scheduleSave(250);
+                }
+              }
+            } catch (_) {}
+          },
+          true
+        );
+      }
+    },
+
+    async linkExistingFile() {
+      if (!isStandalone()) throw new Error(t('file_err_not_standalone'));
+      if (!isSupported()) throw new Error(t('file_err_unsupported'));
+      const picked = await global.showOpenFilePicker({
+        multiple: false,
+        types: PICKER_TYPES,
+        excludeAcceptAllOption: false
+      });
+      const selected = Array.isArray(picked) ? picked[0] : picked;
+      if (!selected) throw new Error(t('file_err_no_handle'));
+      await ensureWritePermission(selected, true);
+      const text = await (await selected.getFile()).text();
+      if (!replaceEmbeddedData(text, 'null')) {
+        throw new Error(t('file_err_invalid_file'));
+      }
+      handle = selected;
+      await Nexus.db.setMeta(HANDLE_META_KEY, handle);
+      await Nexus.db.setMeta(ERROR_META_KEY, null);
+      try {
+        await writeSnapshotTo(handle, { requestPermission: false });
+      } catch (err) {
+        await Nexus.db.setMeta(ERROR_META_KEY, err.message || String(err));
+        emitStatus({ error: err.message });
+        throw err;
+      }
+      emitStatus({ linked: true, fileName: handle.name });
+      return { fileName: handle.name };
+    },
+
+    async createNewFile() {
+      if (!isStandalone()) throw new Error(t('file_err_not_standalone'));
+      if (!isSupported()) throw new Error(t('file_err_unsupported'));
+      captureTemplate();
+      const picked = await global.showSaveFilePicker({
+        suggestedName: 'nolest-standalone.html',
+        types: PICKER_TYPES,
+        excludeAcceptAllOption: false
+      });
+      if (!picked) throw new Error(t('file_err_no_handle'));
+      await ensureWritePermission(picked, true);
+      await writeSnapshotTo(picked, {
+        requestPermission: false,
+        useTemplateIfEmpty: true
+      });
+      handle = picked;
+      await Nexus.db.setMeta(HANDLE_META_KEY, handle);
+      emitStatus({ linked: true, fileName: handle.name });
+      return { fileName: handle.name };
+    },
+
+    async saveToFile(opts = {}) {
+      const manual = opts.manual !== false;
+      if (!isStandalone()) {
+        const err = new Error(t('file_err_not_standalone'));
+        if (manual) throw err;
+        return false;
+      }
+      if (!handle) {
+        const err = new Error(t('file_err_no_handle'));
+        if (manual) throw err;
+        return false;
+      }
+      if (writing) {
+        pendingSave = true;
+        return false;
+      }
+
+      writing = true;
+      try {
+        await writeSnapshotTo(handle, { requestPermission: manual });
+        emitStatus({ saved: true, fileName: handle.name });
+        if (manual) Nexus.app.toast(t('file_saved_toast', { name: handle.name }), 'success');
+        return true;
+      } catch (err) {
+        const message = err && err.message ? err.message : String(err);
+        await Nexus.db.setMeta(ERROR_META_KEY, message);
+        emitStatus({ error: message });
+        if (manual) Nexus.app.toast(t('file_failed_toast', { error: message }), 'error', 5000);
+        throw err;
+      } finally {
+        writing = false;
+        if (pendingSave) {
+          pendingSave = false;
+          scheduleSave(300);
+        }
+      }
+    },
+
+    async reconnectAndSave() {
+      if (!handle) throw new Error(t('file_err_no_handle'));
+      await ensureWritePermission(handle, true);
+      emitStatus({ permission: 'granted' });
+      return fileStore.saveToFile({ manual: true });
+    },
+
+    async unlinkFile() {
+      handle = null;
+      await Nexus.db.setMeta(HANDLE_META_KEY, null);
+      await Nexus.db.setMeta(ERROR_META_KEY, null);
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      emitStatus({ linked: false });
+    }
+  };
+
+  Nexus.fileStore = fileStore;
 })(window);
 
 </script>
@@ -6338,12 +7790,33 @@ Tip: You can edit or delete this welcome note anytime.
       const s = settings.getAll();
       const stats = await Nexus.db.getStorageStats();
       const lastBackup = await Nexus.db.getMeta('lastBackupAt');
+      const syncConfig = Nexus.sync
+        ? await Nexus.sync.getConfig()
+        : { provider: 'none', enabled: false, autoSync: false, dropboxAppKey: '', dropboxRefreshToken: '', dropboxAccount: '', webdavUrl: '', webdavUsername: '', webdavPassword: '' };
+      const syncStatus = Nexus.sync ? await Nexus.sync.getStatus() : {};
+      const syncBusy = Nexus.sync ? Nexus.sync.isSyncing() : false;
+      const fileStatus = Nexus.fileStore
+        ? await Nexus.fileStore.getStatus()
+        : { supported: false, standalone: false, linked: false, fileName: '', permission: null, autoSave: false, lastSaveAt: null, lastError: null };
       const { escapeHtml, formatBytes, formatDateTime } = Nexus.utils;
 
       const quotaUsed = stats.quotaInfo && stats.quotaInfo.usage ? formatBytes(stats.quotaInfo.usage) : formatBytes(stats.estimatedBytes);
       const quotaTotal = stats.quotaInfo && stats.quotaInfo.quota ? formatBytes(stats.quotaInfo.quota) : tr('set_browser_limit');
 
       const t = Nexus.i18n ? Nexus.i18n.t : (k) => k;
+      const syncProvider = syncConfig.provider || 'none';
+      const syncConnected = !!(syncConfig.dropboxRefreshToken && String(syncConfig.dropboxRefreshToken).trim());
+      const syncStatusLabel = syncBusy
+        ? t('set_sync_busy')
+        : syncStatus.lastResult === 'success'
+          ? t('set_sync_status_success')
+          : syncStatus.lastResult === 'error'
+            ? t('set_sync_status_error')
+            : t('set_sync_status_idle');
+      const syncLastText = syncStatus.lastSyncAt ? formatDateTime(syncStatus.lastSyncAt) : t('set_sync_never');
+      const dropboxRedirect = Nexus.sync ? Nexus.sync.getDropboxRedirectUri() : '';
+      const fileLastText = fileStatus.lastSaveAt ? formatDateTime(fileStatus.lastSaveAt) : t('set_sync_never');
+      const filePermissionText = fileStatus.permission === 'granted' ? t('set_file_permission_granted') : t('set_file_permission_needed');
 
       const purgeSections = [
         { id: 'notes', label: t('nav_notes'), icon: 'fa-solid fa-file-lines', count: stats.counts.notes || 0 },
@@ -6500,6 +7973,157 @@ Tip: You can edit or delete this welcome note anytime.
             </div>
           </div>
 
+          <!-- Cloud Sync -->
+          <div class="card" id="settings-sync-card">
+            <div class="section-header">
+              <h3><i class="fa-solid fa-cloud-arrow-up"></i> ${t('set_sync_title')}</h3>
+            </div>
+            <p class="text-xs text-muted" style="margin-top:0;">${t('set_sync_subtitle')}</p>
+
+            <div class="form-group">
+              <label class="form-label">${t('set_sync_provider')}</label>
+              <div class="pill-tabs" id="settings-sync-provider-tabs">
+                <button type="button" class="pill-tab ${syncProvider === 'none' ? 'active' : ''}" data-sync-provider="none"><i class="fa-solid fa-ban"></i> ${t('set_sync_off')}</button>
+                <button type="button" class="pill-tab ${syncProvider === 'dropbox' ? 'active' : ''}" data-sync-provider="dropbox"><i class="fa-brands fa-dropbox"></i> ${t('set_sync_dropbox')}</button>
+                <button type="button" class="pill-tab ${syncProvider === 'webdav' ? 'active' : ''}" data-sync-provider="webdav"><i class="fa-solid fa-server"></i> ${t('set_sync_webdav')}</button>
+              </div>
+            </div>
+
+            ${
+              syncProvider === 'dropbox'
+                ? `
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-dropbox-key">${t('set_sync_dropbox_app_key')}</label>
+                <input type="text" id="settings-sync-dropbox-key" class="input" value="${escapeHtml(syncConfig.dropboxAppKey || '')}" placeholder="${escapeHtml(t('set_sync_dropbox_app_key_ph'))}" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-dropbox-redirect">${t('set_sync_dropbox_redirect')}</label>
+                <div class="flex-center" style="gap:6px;">
+                  <input type="text" id="settings-sync-dropbox-redirect" class="input" value="${escapeHtml(dropboxRedirect)}" readonly />
+                  <button type="button" class="btn btn-sm" id="settings-sync-copy-redirect"><i class="fa-solid fa-copy"></i> ${t('set_sync_copy')}</button>
+                </div>
+              </div>
+              <div class="list-row" style="cursor:default; margin-bottom:10px;">
+                <span class="text-sm">${syncConnected ? escapeHtml(t('set_sync_dropbox_connected', { name: syncConfig.dropboxAccount || 'Dropbox' })) : t('set_sync_dropbox_not_connected')}</span>
+                <span class="badge" style="color:${syncConnected ? 'var(--success)' : 'var(--text-muted)'};">${syncConnected ? '●' : '○'}</span>
+              </div>
+              <div class="flex-center flex-wrap mb-2">
+                <button type="button" class="btn btn-primary btn-sm" id="settings-sync-dropbox-connect"><i class="fa-brands fa-dropbox"></i> ${syncConnected ? t('set_sync_dropbox_reconnect') : t('set_sync_dropbox_connect')}</button>
+                ${syncConnected ? `<button type="button" class="btn btn-sm" id="settings-sync-dropbox-disconnect">${t('set_sync_dropbox_disconnect')}</button>` : ''}
+              </div>
+              <p class="text-xs text-muted">${t('set_sync_dropbox_help')}</p>
+            `
+                : syncProvider === 'webdav'
+                  ? `
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-webdav-url">${t('set_sync_webdav_url')}</label>
+                <input type="url" id="settings-sync-webdav-url" class="input" value="${escapeHtml(syncConfig.webdavUrl || '')}" placeholder="${escapeHtml(t('set_sync_webdav_url_ph'))}" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="settings-sync-webdav-user">${t('set_sync_webdav_username')}</label>
+                  <input type="text" id="settings-sync-webdav-user" class="input" value="${escapeHtml(syncConfig.webdavUsername || '')}" autocomplete="username" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="settings-sync-webdav-pass">${t('set_sync_webdav_password')}</label>
+                  <input type="password" id="settings-sync-webdav-pass" class="input" value="${escapeHtml(syncConfig.webdavPassword || '')}" autocomplete="current-password" />
+                </div>
+              </div>
+              <p class="text-xs text-muted">${t('set_sync_webdav_help')}</p>
+            `
+                  : ''
+            }
+
+            <div class="form-group">
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_sync_enable')}</span>
+                <input type="checkbox" id="settings-sync-enabled" ${syncConfig.enabled ? 'checked' : ''} ${syncProvider === 'none' ? 'disabled' : ''} />
+              </label>
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_sync_auto')}</span>
+                <input type="checkbox" id="settings-sync-auto" ${syncConfig.autoSync ? 'checked' : ''} ${syncProvider === 'none' ? 'disabled' : ''} />
+              </label>
+            </div>
+
+            <div class="list-stack mb-2">
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_sync_status')}</span>
+                <strong>${escapeHtml(syncStatusLabel)}</strong>
+              </div>
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_sync_last_sync')}</span>
+                <strong>${escapeHtml(syncLastText)}</strong>
+              </div>
+              ${syncStatus.lastResult === 'error' && syncStatus.lastError ? `<div class="text-xs" style="color:var(--danger); word-break:break-word;">${escapeHtml(syncStatus.lastError)}</div>` : ''}
+            </div>
+
+            ${
+              syncProvider !== 'none'
+                ? `<div class="flex-center flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="settings-sync-save"><i class="fa-solid fa-floppy-disk"></i> ${t('set_sync_save')}</button>
+              <button type="button" class="btn btn-sm" id="settings-sync-now" ${syncBusy ? 'disabled' : ''}><i class="fa-solid fa-rotate"></i> ${t('set_sync_now')}</button>
+              <button type="button" class="btn btn-sm" id="settings-sync-test" ${syncBusy ? 'disabled' : ''}><i class="fa-solid fa-plug-circle-check"></i> ${t('set_sync_test')}</button>
+            </div>`
+                : ''
+            }
+            <p class="text-xs text-muted mt-2" style="margin-bottom:0;">${t('set_sync_credentials_note')}</p>
+          </div>
+
+          <!-- Single-File HTML Auto-Save -->
+          <div class="card" id="settings-file-card">
+            <div class="section-header">
+              <h3><i class="fa-solid fa-file-code"></i> ${t('set_file_title')}</h3>
+            </div>
+            <p class="text-xs text-muted" style="margin-top:0;">${t('set_file_desc')}</p>
+            ${!fileStatus.standalone ? `<p class="text-sm" style="color:var(--warning);">${t('set_file_not_standalone')}</p>` : ''}
+            ${!fileStatus.supported ? `<p class="text-sm" style="color:var(--warning);">${t('set_file_unsupported')}</p>` : ''}
+
+            <div class="list-stack mb-2">
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_file_linked')}</span>
+                <strong>${fileStatus.linked ? escapeHtml(fileStatus.fileName) : t('set_file_not_linked')}</strong>
+              </div>
+              ${
+                fileStatus.linked
+                  ? `<div class="list-row" style="cursor:default;">
+                <span>${t('set_file_permission')}</span>
+                <strong style="color:${fileStatus.permission === 'granted' ? 'var(--success)' : 'var(--warning)'};">${escapeHtml(filePermissionText)}</strong>
+              </div>`
+                  : ''
+              }
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_file_last_save')}</span>
+                <strong>${escapeHtml(fileLastText)}</strong>
+              </div>
+              ${fileStatus.lastError ? `<div class="text-xs" style="color:var(--danger); word-break:break-word;">${escapeHtml(fileStatus.lastError)}</div>` : ''}
+            </div>
+
+            <div class="form-group">
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_file_auto_save')}</span>
+                <input type="checkbox" id="settings-file-auto-save" ${fileStatus.autoSave ? 'checked' : ''} ${!fileStatus.standalone || !fileStatus.supported ? 'disabled' : ''} />
+              </label>
+            </div>
+
+            <div class="flex-center flex-wrap">
+              ${
+                fileStatus.standalone && fileStatus.supported
+                  ? `
+                <button type="button" class="btn btn-primary btn-sm" id="settings-file-link"><i class="fa-solid fa-link"></i> ${t('set_file_link_existing')}</button>
+                <button type="button" class="btn btn-sm" id="settings-file-save-as"><i class="fa-solid fa-file-export"></i> ${t('set_file_save_as')}</button>
+                ${
+                  fileStatus.linked
+                    ? `<button type="button" class="btn btn-sm" id="settings-file-save-now"><i class="fa-solid fa-floppy-disk"></i> ${fileStatus.permission === 'granted' ? t('set_file_save_now') : t('set_file_reconnect')}</button>
+                <button type="button" class="btn btn-danger btn-sm" id="settings-file-unlink"><i class="fa-solid fa-link-slash"></i> ${t('set_file_unlink')}</button>`
+                    : ''
+                }
+              `
+                  : ''
+              }
+            </div>
+            <p class="text-xs text-muted mt-2" style="margin-bottom:0;">${t('set_file_note')}</p>
+          </div>
+
           <!-- Local Storage & Data Management -->
           <div class="card">
             <div class="section-header">
@@ -6646,6 +8270,202 @@ Tip: You can edit or delete this welcome note anytime.
       document.getElementById('settings-sidebar-counts').addEventListener('change', async (e) => {
         await settings.update({ showSidebarCounts: e.target.checked });
       });
+
+      // Cloud Sync handlers
+      const readSyncForm = (cfg) => {
+        const patch = {};
+        if (cfg.provider === 'dropbox') {
+          const keyEl = document.getElementById('settings-sync-dropbox-key');
+          if (keyEl) patch.dropboxAppKey = keyEl.value.trim();
+        } else if (cfg.provider === 'webdav') {
+          const urlEl = document.getElementById('settings-sync-webdav-url');
+          const userEl = document.getElementById('settings-sync-webdav-user');
+          const passEl = document.getElementById('settings-sync-webdav-pass');
+          if (urlEl) patch.webdavUrl = urlEl.value.trim();
+          if (userEl) patch.webdavUsername = userEl.value.trim();
+          if (passEl) patch.webdavPassword = passEl.value;
+        }
+        const enabledEl = document.getElementById('settings-sync-enabled');
+        const autoEl = document.getElementById('settings-sync-auto');
+        if (enabledEl && !enabledEl.disabled) patch.enabled = enabledEl.checked;
+        if (autoEl && !autoEl.disabled) patch.autoSync = autoEl.checked;
+        return patch;
+      };
+
+      container.querySelectorAll('[data-sync-provider]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          const nextProvider = btn.dataset.syncProvider;
+          patch.provider = nextProvider;
+          if (nextProvider === 'none') patch.enabled = false;
+          await Nexus.sync.saveConfig(patch);
+          await settings.renderView(container);
+        });
+      });
+
+      const syncEnabledEl = document.getElementById('settings-sync-enabled');
+      if (syncEnabledEl) {
+        syncEnabledEl.addEventListener('change', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.enabled = syncEnabledEl.checked;
+          await Nexus.sync.saveConfig(patch);
+        });
+      }
+      const syncAutoEl = document.getElementById('settings-sync-auto');
+      if (syncAutoEl) {
+        syncAutoEl.addEventListener('change', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.autoSync = syncAutoEl.checked;
+          await Nexus.sync.saveConfig(patch);
+        });
+      }
+
+      const syncSaveBtn = document.getElementById('settings-sync-save');
+      if (syncSaveBtn) {
+        syncSaveBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.provider = cfg.provider;
+          await Nexus.sync.saveConfig(patch);
+          Nexus.app.toast(tr('set_sync_saved_toast'), 'success');
+          await settings.renderView(container);
+        });
+      }
+
+      const syncNowBtn = document.getElementById('settings-sync-now');
+      if (syncNowBtn) {
+        syncNowBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          await Nexus.sync.saveConfig({ ...readSyncForm(cfg), provider: cfg.provider });
+          try {
+            const result = await Nexus.sync.syncNow({ manual: true });
+            if (result && result.busy) Nexus.app.toast(tr('set_sync_busy'), 'info');
+          } catch (_) {
+            // syncNow already shows a localized error toast.
+          }
+          if (Nexus.app.getCurrentView() === 'settings') {
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const syncTestBtn = document.getElementById('settings-sync-test');
+      if (syncTestBtn) {
+        syncTestBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          await Nexus.sync.saveConfig({ ...readSyncForm(cfg), provider: cfg.provider });
+          try {
+            const result = await Nexus.sync.testConnection();
+            Nexus.app.toast(tr('set_sync_test_ok', { detail: result.detail }), 'success');
+          } catch (err) {
+            Nexus.app.toast(tr('set_sync_test_failed', { error: err.message || String(err) }), 'error', 5000);
+          }
+        });
+      }
+
+      const copyRedirectBtn = document.getElementById('settings-sync-copy-redirect');
+      if (copyRedirectBtn) {
+        copyRedirectBtn.addEventListener('click', async () => {
+          const ok = await Nexus.utils.copyText(dropboxRedirect);
+          if (ok) Nexus.app.toast(tr('set_sync_copied'), 'success');
+        });
+      }
+
+      const dropboxConnectBtn = document.getElementById('settings-sync-dropbox-connect');
+      if (dropboxConnectBtn) {
+        dropboxConnectBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.provider = 'dropbox';
+          await Nexus.sync.saveConfig(patch);
+          try {
+            await Nexus.sync.startDropboxAuth();
+          } catch (err) {
+            Nexus.app.toast(tr('set_sync_dropbox_auth_failed', { error: err.message || String(err) }), 'error', 5000);
+          }
+        });
+      }
+
+      const dropboxDisconnectBtn = document.getElementById('settings-sync-dropbox-disconnect');
+      if (dropboxDisconnectBtn) {
+        dropboxDisconnectBtn.addEventListener('click', async () => {
+          await Nexus.sync.disconnectDropbox();
+          Nexus.app.toast(tr('set_sync_dropbox_disconnected_toast'), 'info');
+          await settings.renderView(container);
+        });
+      }
+
+      // Single-File HTML Auto-Save handlers
+      const fileAutoSaveEl = document.getElementById('settings-file-auto-save');
+      if (fileAutoSaveEl) {
+        fileAutoSaveEl.addEventListener('change', async () => {
+          if (!Nexus.fileStore) return;
+          await Nexus.fileStore.saveConfig({ autoSave: fileAutoSaveEl.checked });
+          if (fileAutoSaveEl.checked && Nexus.fileStore.saveToFile) {
+            try {
+              if ((await Nexus.fileStore.getStatus()).permission === 'granted') {
+                await Nexus.fileStore.saveToFile({ manual: false });
+              }
+            } catch (_) {}
+          }
+        });
+      }
+
+      const fileLinkBtn = document.getElementById('settings-file-link');
+      if (fileLinkBtn) {
+        fileLinkBtn.addEventListener('click', async () => {
+          try {
+            const res = await Nexus.fileStore.linkExistingFile();
+            Nexus.app.toast(tr('set_file_linked_toast', { name: res.fileName }), 'success');
+            await settings.renderView(container);
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            Nexus.app.toast(tr('set_file_failed_toast', { error: err.message || String(err) }), 'error', 5000);
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileSaveAsBtn = document.getElementById('settings-file-save-as');
+      if (fileSaveAsBtn) {
+        fileSaveAsBtn.addEventListener('click', async () => {
+          try {
+            const res = await Nexus.fileStore.createNewFile();
+            Nexus.app.toast(tr('set_file_linked_toast', { name: res.fileName }), 'success');
+            await settings.renderView(container);
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            Nexus.app.toast(tr('set_file_failed_toast', { error: err.message || String(err) }), 'error', 5000);
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileSaveNowBtn = document.getElementById('settings-file-save-now');
+      if (fileSaveNowBtn) {
+        fileSaveNowBtn.addEventListener('click', async () => {
+          try {
+            await Nexus.fileStore.reconnectAndSave();
+          } catch (_) {
+            // saveToFile already reports manual failures via toast.
+          }
+          if (Nexus.app.getCurrentView() === 'settings') {
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileUnlinkBtn = document.getElementById('settings-file-unlink');
+      if (fileUnlinkBtn) {
+        fileUnlinkBtn.addEventListener('click', async () => {
+          await Nexus.fileStore.unlinkFile();
+          Nexus.app.toast(tr('set_file_unlinked_toast'), 'info');
+          await settings.renderView(container);
+        });
+      }
 
       document.getElementById('settings-quick-backup-btn').addEventListener('click', () => {
         Nexus.importExport.exportFullBackupJson();
@@ -12805,7 +14625,30 @@ ${uncategorized.map(renderLink).join('\n')}
 
     async init() {
       await Nexus.db.init();
+
+      // Restore a workspace embedded inside nolest-standalone.html (if any).
+      if (Nexus.fileStore) {
+        try {
+          await Nexus.fileStore.applyEmbeddedData();
+        } catch (err) {
+          console.warn('[Nexus] Could not restore embedded workspace snapshot:', err);
+        }
+      }
+
       await Nexus.settings.load();
+
+      // Complete a Dropbox OAuth redirect before booting the UI. In a popup,
+      // finish the token exchange, notify the opener, and close the window.
+      let oauthResult = null;
+      if (Nexus.sync && Nexus.sync.handleOAuthCallback) {
+        try {
+          oauthResult = await Nexus.sync.handleOAuthCallback();
+          if (oauthResult && oauthResult.isPopup) return;
+        } catch (err) {
+          console.warn('[Nexus] Dropbox OAuth callback failed:', err);
+        }
+      }
+
       // Seed defaults after settings so a first run honours the stored language.
       await Nexus.db.seedIfFirstRun();
       Nexus.search.init();
@@ -12813,8 +14656,27 @@ ${uncategorized.map(renderLink).join('\n')}
       app._registerServiceWorker();
       app._updateNetworkStatus();
 
+      if (Nexus.sync && Nexus.sync.init) {
+        try {
+          await Nexus.sync.init();
+        } catch (err) {
+          console.warn('[Nexus] Cloud sync initialization failed:', err);
+        }
+      }
+      if (Nexus.fileStore && Nexus.fileStore.init) {
+        try {
+          await Nexus.fileStore.init();
+        } catch (err) {
+          console.warn('[Nexus] Single-file HTML store initialization failed:', err);
+        }
+      }
+
       await app.refreshBadges();
       await app.renderNotificationsBadge();
+
+      if (oauthResult && oauthResult.ok) {
+        app.toast(tr('sync_dropbox_connected_toast'), 'success');
+      }
 
       const startView = Nexus.settings.get('defaultView') || 'dashboard';
       await app.navigate(startView);

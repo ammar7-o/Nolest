@@ -1,7 +1,7 @@
 /**
  * nolest Service Worker - Offline-first App Shell Caching
  */
-const CACHE_NAME = 'nolest-cache-v4';
+const CACHE_NAME = 'nolest-cache-v5';
 
 const APP_SHELL = [
   './',
@@ -12,6 +12,8 @@ const APP_SHELL = [
   './css/responsive.css',
   './js/database.js',
   './js/i18n.js',
+  './js/cloud-sync.js',
+  './js/file-store.js',
   './js/settings.js',
   './js/categories.js',
   './js/notes.js',

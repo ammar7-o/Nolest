@@ -28,6 +28,13 @@
 - **Data Control, Backups & Section Deletion**
   - Full JSON backups, complete `.zip` archives, and backup reminders.
   - **Settings → Local Storage & Data** lets you delete data for **one specific section** (e.g. only Bookmarks & its folders) or **multi-select** multiple sections with confirmation, without wiping your preferences.
+- **Cloud Sync (Dropbox & WebDAV)**
+  - Two-way record-level sync for notes, bookmarks, bookmark folders, videos, playlists, channels, categories, and tags.
+  - **Settings → Cloud Sync** supports Dropbox (OAuth 2 PKCE with App Folder access) and any WebDAV server (HTTP Basic auth, e.g. Nextcloud).
+  - Automatic sync on changes, on reconnect, and every 5 minutes; credentials stay local in the browser.
+- **Single-File HTML Auto-Save**
+  - Open `nolest-standalone.html`, then use **Settings → Single-File HTML Auto-Save** to link or save a standalone HTML file.
+  - The whole workspace snapshot is embedded inside the HTML file and changes are auto-saved back to the same file using the browser File System Access API (Chrome, Edge, Opera). Reopening that HTML file restores the workspace even with empty browser storage.
 
 ---
 
@@ -42,6 +49,8 @@ python3 -m http.server 8000
 ```
 
 Then open [http://localhost:8000](http://localhost:8000) in your browser, or run `./open.sh`.
+
+> **Dropbox sync setup:** create an app in the Dropbox App Console with **App Folder** access and add the redirect URI shown in **Settings → Cloud Sync** (for example `http://localhost:8000/index.html`). Dropbox sign-in requires `http(s)`, not `file://`. For WebDAV, the server must allow CORS from the page's origin. Opening `nolest-standalone.html` directly supports single-file auto-save in Chromium-based browsers.
 
 ### Option 2: Self-Contained Single File
 Open `nolest-standalone.html` directly in any modern browser. Everything (styles, icons, vendor libraries, and app modules) is bundled into a single HTML file.
@@ -73,6 +82,8 @@ nolest/
 ├── js/
 │   ├── database.js
 │   ├── i18n.js
+│   ├── cloud-sync.js
+│   ├── file-store.js
 │   ├── settings.js
 │   ├── categories.js
 │   ├── notes.js

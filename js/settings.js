@@ -182,12 +182,33 @@
       const s = settings.getAll();
       const stats = await Nexus.db.getStorageStats();
       const lastBackup = await Nexus.db.getMeta('lastBackupAt');
+      const syncConfig = Nexus.sync
+        ? await Nexus.sync.getConfig()
+        : { provider: 'none', enabled: false, autoSync: false, dropboxAppKey: '', dropboxRefreshToken: '', dropboxAccount: '', webdavUrl: '', webdavUsername: '', webdavPassword: '' };
+      const syncStatus = Nexus.sync ? await Nexus.sync.getStatus() : {};
+      const syncBusy = Nexus.sync ? Nexus.sync.isSyncing() : false;
+      const fileStatus = Nexus.fileStore
+        ? await Nexus.fileStore.getStatus()
+        : { supported: false, standalone: false, linked: false, fileName: '', permission: null, autoSave: false, lastSaveAt: null, lastError: null };
       const { escapeHtml, formatBytes, formatDateTime } = Nexus.utils;
 
       const quotaUsed = stats.quotaInfo && stats.quotaInfo.usage ? formatBytes(stats.quotaInfo.usage) : formatBytes(stats.estimatedBytes);
       const quotaTotal = stats.quotaInfo && stats.quotaInfo.quota ? formatBytes(stats.quotaInfo.quota) : tr('set_browser_limit');
 
       const t = Nexus.i18n ? Nexus.i18n.t : (k) => k;
+      const syncProvider = syncConfig.provider || 'none';
+      const syncConnected = !!(syncConfig.dropboxRefreshToken && String(syncConfig.dropboxRefreshToken).trim());
+      const syncStatusLabel = syncBusy
+        ? t('set_sync_busy')
+        : syncStatus.lastResult === 'success'
+          ? t('set_sync_status_success')
+          : syncStatus.lastResult === 'error'
+            ? t('set_sync_status_error')
+            : t('set_sync_status_idle');
+      const syncLastText = syncStatus.lastSyncAt ? formatDateTime(syncStatus.lastSyncAt) : t('set_sync_never');
+      const dropboxRedirect = Nexus.sync ? Nexus.sync.getDropboxRedirectUri() : '';
+      const fileLastText = fileStatus.lastSaveAt ? formatDateTime(fileStatus.lastSaveAt) : t('set_sync_never');
+      const filePermissionText = fileStatus.permission === 'granted' ? t('set_file_permission_granted') : t('set_file_permission_needed');
 
       const purgeSections = [
         { id: 'notes', label: t('nav_notes'), icon: 'fa-solid fa-file-lines', count: stats.counts.notes || 0 },
@@ -344,6 +365,157 @@
             </div>
           </div>
 
+          <!-- Cloud Sync -->
+          <div class="card" id="settings-sync-card">
+            <div class="section-header">
+              <h3><i class="fa-solid fa-cloud-arrow-up"></i> ${t('set_sync_title')}</h3>
+            </div>
+            <p class="text-xs text-muted" style="margin-top:0;">${t('set_sync_subtitle')}</p>
+
+            <div class="form-group">
+              <label class="form-label">${t('set_sync_provider')}</label>
+              <div class="pill-tabs" id="settings-sync-provider-tabs">
+                <button type="button" class="pill-tab ${syncProvider === 'none' ? 'active' : ''}" data-sync-provider="none"><i class="fa-solid fa-ban"></i> ${t('set_sync_off')}</button>
+                <button type="button" class="pill-tab ${syncProvider === 'dropbox' ? 'active' : ''}" data-sync-provider="dropbox"><i class="fa-brands fa-dropbox"></i> ${t('set_sync_dropbox')}</button>
+                <button type="button" class="pill-tab ${syncProvider === 'webdav' ? 'active' : ''}" data-sync-provider="webdav"><i class="fa-solid fa-server"></i> ${t('set_sync_webdav')}</button>
+              </div>
+            </div>
+
+            ${
+              syncProvider === 'dropbox'
+                ? `
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-dropbox-key">${t('set_sync_dropbox_app_key')}</label>
+                <input type="text" id="settings-sync-dropbox-key" class="input" value="${escapeHtml(syncConfig.dropboxAppKey || '')}" placeholder="${escapeHtml(t('set_sync_dropbox_app_key_ph'))}" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-dropbox-redirect">${t('set_sync_dropbox_redirect')}</label>
+                <div class="flex-center" style="gap:6px;">
+                  <input type="text" id="settings-sync-dropbox-redirect" class="input" value="${escapeHtml(dropboxRedirect)}" readonly />
+                  <button type="button" class="btn btn-sm" id="settings-sync-copy-redirect"><i class="fa-solid fa-copy"></i> ${t('set_sync_copy')}</button>
+                </div>
+              </div>
+              <div class="list-row" style="cursor:default; margin-bottom:10px;">
+                <span class="text-sm">${syncConnected ? escapeHtml(t('set_sync_dropbox_connected', { name: syncConfig.dropboxAccount || 'Dropbox' })) : t('set_sync_dropbox_not_connected')}</span>
+                <span class="badge" style="color:${syncConnected ? 'var(--success)' : 'var(--text-muted)'};">${syncConnected ? '●' : '○'}</span>
+              </div>
+              <div class="flex-center flex-wrap mb-2">
+                <button type="button" class="btn btn-primary btn-sm" id="settings-sync-dropbox-connect"><i class="fa-brands fa-dropbox"></i> ${syncConnected ? t('set_sync_dropbox_reconnect') : t('set_sync_dropbox_connect')}</button>
+                ${syncConnected ? `<button type="button" class="btn btn-sm" id="settings-sync-dropbox-disconnect">${t('set_sync_dropbox_disconnect')}</button>` : ''}
+              </div>
+              <p class="text-xs text-muted">${t('set_sync_dropbox_help')}</p>
+            `
+                : syncProvider === 'webdav'
+                  ? `
+              <div class="form-group">
+                <label class="form-label" for="settings-sync-webdav-url">${t('set_sync_webdav_url')}</label>
+                <input type="url" id="settings-sync-webdav-url" class="input" value="${escapeHtml(syncConfig.webdavUrl || '')}" placeholder="${escapeHtml(t('set_sync_webdav_url_ph'))}" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="settings-sync-webdav-user">${t('set_sync_webdav_username')}</label>
+                  <input type="text" id="settings-sync-webdav-user" class="input" value="${escapeHtml(syncConfig.webdavUsername || '')}" autocomplete="username" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="settings-sync-webdav-pass">${t('set_sync_webdav_password')}</label>
+                  <input type="password" id="settings-sync-webdav-pass" class="input" value="${escapeHtml(syncConfig.webdavPassword || '')}" autocomplete="current-password" />
+                </div>
+              </div>
+              <p class="text-xs text-muted">${t('set_sync_webdav_help')}</p>
+            `
+                  : ''
+            }
+
+            <div class="form-group">
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_sync_enable')}</span>
+                <input type="checkbox" id="settings-sync-enabled" ${syncConfig.enabled ? 'checked' : ''} ${syncProvider === 'none' ? 'disabled' : ''} />
+              </label>
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_sync_auto')}</span>
+                <input type="checkbox" id="settings-sync-auto" ${syncConfig.autoSync ? 'checked' : ''} ${syncProvider === 'none' ? 'disabled' : ''} />
+              </label>
+            </div>
+
+            <div class="list-stack mb-2">
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_sync_status')}</span>
+                <strong>${escapeHtml(syncStatusLabel)}</strong>
+              </div>
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_sync_last_sync')}</span>
+                <strong>${escapeHtml(syncLastText)}</strong>
+              </div>
+              ${syncStatus.lastResult === 'error' && syncStatus.lastError ? `<div class="text-xs" style="color:var(--danger); word-break:break-word;">${escapeHtml(syncStatus.lastError)}</div>` : ''}
+            </div>
+
+            ${
+              syncProvider !== 'none'
+                ? `<div class="flex-center flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="settings-sync-save"><i class="fa-solid fa-floppy-disk"></i> ${t('set_sync_save')}</button>
+              <button type="button" class="btn btn-sm" id="settings-sync-now" ${syncBusy ? 'disabled' : ''}><i class="fa-solid fa-rotate"></i> ${t('set_sync_now')}</button>
+              <button type="button" class="btn btn-sm" id="settings-sync-test" ${syncBusy ? 'disabled' : ''}><i class="fa-solid fa-plug-circle-check"></i> ${t('set_sync_test')}</button>
+            </div>`
+                : ''
+            }
+            <p class="text-xs text-muted mt-2" style="margin-bottom:0;">${t('set_sync_credentials_note')}</p>
+          </div>
+
+          <!-- Single-File HTML Auto-Save -->
+          <div class="card" id="settings-file-card">
+            <div class="section-header">
+              <h3><i class="fa-solid fa-file-code"></i> ${t('set_file_title')}</h3>
+            </div>
+            <p class="text-xs text-muted" style="margin-top:0;">${t('set_file_desc')}</p>
+            ${!fileStatus.standalone ? `<p class="text-sm" style="color:var(--warning);">${t('set_file_not_standalone')}</p>` : ''}
+            ${!fileStatus.supported ? `<p class="text-sm" style="color:var(--warning);">${t('set_file_unsupported')}</p>` : ''}
+
+            <div class="list-stack mb-2">
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_file_linked')}</span>
+                <strong>${fileStatus.linked ? escapeHtml(fileStatus.fileName) : t('set_file_not_linked')}</strong>
+              </div>
+              ${
+                fileStatus.linked
+                  ? `<div class="list-row" style="cursor:default;">
+                <span>${t('set_file_permission')}</span>
+                <strong style="color:${fileStatus.permission === 'granted' ? 'var(--success)' : 'var(--warning)'};">${escapeHtml(filePermissionText)}</strong>
+              </div>`
+                  : ''
+              }
+              <div class="list-row" style="cursor:default;">
+                <span>${t('set_file_last_save')}</span>
+                <strong>${escapeHtml(fileLastText)}</strong>
+              </div>
+              ${fileStatus.lastError ? `<div class="text-xs" style="color:var(--danger); word-break:break-word;">${escapeHtml(fileStatus.lastError)}</div>` : ''}
+            </div>
+
+            <div class="form-group">
+              <label class="flex-between" style="cursor:pointer; padding:8px 0;">
+                <span>${t('set_file_auto_save')}</span>
+                <input type="checkbox" id="settings-file-auto-save" ${fileStatus.autoSave ? 'checked' : ''} ${!fileStatus.standalone || !fileStatus.supported ? 'disabled' : ''} />
+              </label>
+            </div>
+
+            <div class="flex-center flex-wrap">
+              ${
+                fileStatus.standalone && fileStatus.supported
+                  ? `
+                <button type="button" class="btn btn-primary btn-sm" id="settings-file-link"><i class="fa-solid fa-link"></i> ${t('set_file_link_existing')}</button>
+                <button type="button" class="btn btn-sm" id="settings-file-save-as"><i class="fa-solid fa-file-export"></i> ${t('set_file_save_as')}</button>
+                ${
+                  fileStatus.linked
+                    ? `<button type="button" class="btn btn-sm" id="settings-file-save-now"><i class="fa-solid fa-floppy-disk"></i> ${fileStatus.permission === 'granted' ? t('set_file_save_now') : t('set_file_reconnect')}</button>
+                <button type="button" class="btn btn-danger btn-sm" id="settings-file-unlink"><i class="fa-solid fa-link-slash"></i> ${t('set_file_unlink')}</button>`
+                    : ''
+                }
+              `
+                  : ''
+              }
+            </div>
+            <p class="text-xs text-muted mt-2" style="margin-bottom:0;">${t('set_file_note')}</p>
+          </div>
+
           <!-- Local Storage & Data Management -->
           <div class="card">
             <div class="section-header">
@@ -490,6 +662,202 @@
       document.getElementById('settings-sidebar-counts').addEventListener('change', async (e) => {
         await settings.update({ showSidebarCounts: e.target.checked });
       });
+
+      // Cloud Sync handlers
+      const readSyncForm = (cfg) => {
+        const patch = {};
+        if (cfg.provider === 'dropbox') {
+          const keyEl = document.getElementById('settings-sync-dropbox-key');
+          if (keyEl) patch.dropboxAppKey = keyEl.value.trim();
+        } else if (cfg.provider === 'webdav') {
+          const urlEl = document.getElementById('settings-sync-webdav-url');
+          const userEl = document.getElementById('settings-sync-webdav-user');
+          const passEl = document.getElementById('settings-sync-webdav-pass');
+          if (urlEl) patch.webdavUrl = urlEl.value.trim();
+          if (userEl) patch.webdavUsername = userEl.value.trim();
+          if (passEl) patch.webdavPassword = passEl.value;
+        }
+        const enabledEl = document.getElementById('settings-sync-enabled');
+        const autoEl = document.getElementById('settings-sync-auto');
+        if (enabledEl && !enabledEl.disabled) patch.enabled = enabledEl.checked;
+        if (autoEl && !autoEl.disabled) patch.autoSync = autoEl.checked;
+        return patch;
+      };
+
+      container.querySelectorAll('[data-sync-provider]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          const nextProvider = btn.dataset.syncProvider;
+          patch.provider = nextProvider;
+          if (nextProvider === 'none') patch.enabled = false;
+          await Nexus.sync.saveConfig(patch);
+          await settings.renderView(container);
+        });
+      });
+
+      const syncEnabledEl = document.getElementById('settings-sync-enabled');
+      if (syncEnabledEl) {
+        syncEnabledEl.addEventListener('change', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.enabled = syncEnabledEl.checked;
+          await Nexus.sync.saveConfig(patch);
+        });
+      }
+      const syncAutoEl = document.getElementById('settings-sync-auto');
+      if (syncAutoEl) {
+        syncAutoEl.addEventListener('change', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.autoSync = syncAutoEl.checked;
+          await Nexus.sync.saveConfig(patch);
+        });
+      }
+
+      const syncSaveBtn = document.getElementById('settings-sync-save');
+      if (syncSaveBtn) {
+        syncSaveBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.provider = cfg.provider;
+          await Nexus.sync.saveConfig(patch);
+          Nexus.app.toast(tr('set_sync_saved_toast'), 'success');
+          await settings.renderView(container);
+        });
+      }
+
+      const syncNowBtn = document.getElementById('settings-sync-now');
+      if (syncNowBtn) {
+        syncNowBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          await Nexus.sync.saveConfig({ ...readSyncForm(cfg), provider: cfg.provider });
+          try {
+            const result = await Nexus.sync.syncNow({ manual: true });
+            if (result && result.busy) Nexus.app.toast(tr('set_sync_busy'), 'info');
+          } catch (_) {
+            // syncNow already shows a localized error toast.
+          }
+          if (Nexus.app.getCurrentView() === 'settings') {
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const syncTestBtn = document.getElementById('settings-sync-test');
+      if (syncTestBtn) {
+        syncTestBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          await Nexus.sync.saveConfig({ ...readSyncForm(cfg), provider: cfg.provider });
+          try {
+            const result = await Nexus.sync.testConnection();
+            Nexus.app.toast(tr('set_sync_test_ok', { detail: result.detail }), 'success');
+          } catch (err) {
+            Nexus.app.toast(tr('set_sync_test_failed', { error: err.message || String(err) }), 'error', 5000);
+          }
+        });
+      }
+
+      const copyRedirectBtn = document.getElementById('settings-sync-copy-redirect');
+      if (copyRedirectBtn) {
+        copyRedirectBtn.addEventListener('click', async () => {
+          const ok = await Nexus.utils.copyText(dropboxRedirect);
+          if (ok) Nexus.app.toast(tr('set_sync_copied'), 'success');
+        });
+      }
+
+      const dropboxConnectBtn = document.getElementById('settings-sync-dropbox-connect');
+      if (dropboxConnectBtn) {
+        dropboxConnectBtn.addEventListener('click', async () => {
+          const cfg = await Nexus.sync.getConfig();
+          const patch = readSyncForm(cfg);
+          patch.provider = 'dropbox';
+          await Nexus.sync.saveConfig(patch);
+          try {
+            await Nexus.sync.startDropboxAuth();
+          } catch (err) {
+            Nexus.app.toast(tr('set_sync_dropbox_auth_failed', { error: err.message || String(err) }), 'error', 5000);
+          }
+        });
+      }
+
+      const dropboxDisconnectBtn = document.getElementById('settings-sync-dropbox-disconnect');
+      if (dropboxDisconnectBtn) {
+        dropboxDisconnectBtn.addEventListener('click', async () => {
+          await Nexus.sync.disconnectDropbox();
+          Nexus.app.toast(tr('set_sync_dropbox_disconnected_toast'), 'info');
+          await settings.renderView(container);
+        });
+      }
+
+      // Single-File HTML Auto-Save handlers
+      const fileAutoSaveEl = document.getElementById('settings-file-auto-save');
+      if (fileAutoSaveEl) {
+        fileAutoSaveEl.addEventListener('change', async () => {
+          if (!Nexus.fileStore) return;
+          await Nexus.fileStore.saveConfig({ autoSave: fileAutoSaveEl.checked });
+          if (fileAutoSaveEl.checked && Nexus.fileStore.saveToFile) {
+            try {
+              if ((await Nexus.fileStore.getStatus()).permission === 'granted') {
+                await Nexus.fileStore.saveToFile({ manual: false });
+              }
+            } catch (_) {}
+          }
+        });
+      }
+
+      const fileLinkBtn = document.getElementById('settings-file-link');
+      if (fileLinkBtn) {
+        fileLinkBtn.addEventListener('click', async () => {
+          try {
+            const res = await Nexus.fileStore.linkExistingFile();
+            Nexus.app.toast(tr('set_file_linked_toast', { name: res.fileName }), 'success');
+            await settings.renderView(container);
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            Nexus.app.toast(tr('set_file_failed_toast', { error: err.message || String(err) }), 'error', 5000);
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileSaveAsBtn = document.getElementById('settings-file-save-as');
+      if (fileSaveAsBtn) {
+        fileSaveAsBtn.addEventListener('click', async () => {
+          try {
+            const res = await Nexus.fileStore.createNewFile();
+            Nexus.app.toast(tr('set_file_linked_toast', { name: res.fileName }), 'success');
+            await settings.renderView(container);
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            Nexus.app.toast(tr('set_file_failed_toast', { error: err.message || String(err) }), 'error', 5000);
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileSaveNowBtn = document.getElementById('settings-file-save-now');
+      if (fileSaveNowBtn) {
+        fileSaveNowBtn.addEventListener('click', async () => {
+          try {
+            await Nexus.fileStore.reconnectAndSave();
+          } catch (_) {
+            // saveToFile already reports manual failures via toast.
+          }
+          if (Nexus.app.getCurrentView() === 'settings') {
+            await settings.renderView(container);
+          }
+        });
+      }
+
+      const fileUnlinkBtn = document.getElementById('settings-file-unlink');
+      if (fileUnlinkBtn) {
+        fileUnlinkBtn.addEventListener('click', async () => {
+          await Nexus.fileStore.unlinkFile();
+          Nexus.app.toast(tr('set_file_unlinked_toast'), 'info');
+          await settings.renderView(container);
+        });
+      }
 
       document.getElementById('settings-quick-backup-btn').addEventListener('click', () => {
         Nexus.importExport.exportFullBackupJson();

@@ -40,7 +40,30 @@
 
     async init() {
       await Nexus.db.init();
+
+      // Restore a workspace embedded inside nolest-standalone.html (if any).
+      if (Nexus.fileStore) {
+        try {
+          await Nexus.fileStore.applyEmbeddedData();
+        } catch (err) {
+          console.warn('[Nexus] Could not restore embedded workspace snapshot:', err);
+        }
+      }
+
       await Nexus.settings.load();
+
+      // Complete a Dropbox OAuth redirect before booting the UI. In a popup,
+      // finish the token exchange, notify the opener, and close the window.
+      let oauthResult = null;
+      if (Nexus.sync && Nexus.sync.handleOAuthCallback) {
+        try {
+          oauthResult = await Nexus.sync.handleOAuthCallback();
+          if (oauthResult && oauthResult.isPopup) return;
+        } catch (err) {
+          console.warn('[Nexus] Dropbox OAuth callback failed:', err);
+        }
+      }
+
       // Seed defaults after settings so a first run honours the stored language.
       await Nexus.db.seedIfFirstRun();
       Nexus.search.init();
@@ -48,8 +71,27 @@
       app._registerServiceWorker();
       app._updateNetworkStatus();
 
+      if (Nexus.sync && Nexus.sync.init) {
+        try {
+          await Nexus.sync.init();
+        } catch (err) {
+          console.warn('[Nexus] Cloud sync initialization failed:', err);
+        }
+      }
+      if (Nexus.fileStore && Nexus.fileStore.init) {
+        try {
+          await Nexus.fileStore.init();
+        } catch (err) {
+          console.warn('[Nexus] Single-file HTML store initialization failed:', err);
+        }
+      }
+
       await app.refreshBadges();
       await app.renderNotificationsBadge();
+
+      if (oauthResult && oauthResult.ok) {
+        app.toast(tr('sync_dropbox_connected_toast'), 'success');
+      }
 
       const startView = Nexus.settings.get('defaultView') || 'dashboard';
       await app.navigate(startView);
