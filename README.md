@@ -55,11 +55,15 @@ Then open [http://localhost:8000](http://localhost:8000) in your browser, or run
 ### Option 2: Self-Contained Single File
 Open `nolest-standalone.html` directly in any modern browser. Everything (styles, icons, vendor libraries, and app modules) is bundled into a single HTML file.
 
-To regenerate `nolest-standalone.html` after editing source files:
+To regenerate `nolest-standalone.html` after editing source files, use either the Python script or the dependency-free Node.js script:
 
 ```bash
 python3 build_standalone.py
+# or
+node build-standalone.js
 ```
+
+Both scripts inline every CSS file, stylesheet font/image, icon, and JavaScript module into one offline-ready HTML file.
 
 ---
 
@@ -70,6 +74,7 @@ nolest/
 ├── index.html
 ├── nolest-standalone.html
 ├── build_standalone.py
+├── build-standalone.js
 ├── open.sh
 ├── manifest.json
 ├── service-worker.js
